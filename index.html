@@ -193,11 +193,8 @@
     <form id="frmLogin" novalidate>
       <label>Usuário<input name="u" autocomplete="username" autocapitalize="characters" spellcheck="false" maxlength="24" required aria-describedby="loginErro"></label>
       <label id="lblSenha">Senha<input name="s" type="password" autocomplete="current-password" maxlength="64" required aria-describedby="loginErro"></label>
-      <label id="lblConf" hidden>Confirmar senha<input name="c" type="password" autocomplete="new-password" maxlength="64"></label>
       <p id="loginErro" role="alert"></p>
       <button class="primario" id="loginBtn">Entrar</button>
-      <button type="button" class="troca" id="loginTroca">Registrar-se</button>
-      <button type="button" class="troca" id="loginEsqueci">Esqueci a senha</button>
     </form>
   </div>
 </section>
@@ -400,7 +397,7 @@ const dataBR = iso => iso ? iso.split('-').reverse().join('/') : '';
 const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const STATUS_SAP = { '@08@':['Verde','#2b8a3e'], '@09@':['Amarelo','#e0a800'], '@0A@':['Vermelho','#c92a2a'] };
 const hist = () => [...HIST, ...sapExtra].filter(h => !ocultos.includes(h.sala));
-let sessao = null;   // { u: 'PCM.SILVA', papel: 'pcm' | 'pro' }
+let sessao = null;   // { u: 'MANUTSRC2', papel: 'pcm' | 'pro' }
 const admin = () => sessao?.papel === 'pcm';
 const podeEditar = n => admin() || (!!n.autor && n.autor === sessao?.u);   // PRO só mexe no que ele mesmo sinalizou
 
@@ -1029,23 +1026,11 @@ function csv() {
   baixar('vazamentos-SRC2.csv', '﻿' + linhas.map(l => l.map(c).join(';')).join('\r\n'), 'text/csv');
 }
 
-/* ---------- login (Firebase Auth: a conta vale em qualquer PC; o perfil vem do prefixo PCM / PRO) ---------- */
-let modo = 'login';   // login | registro
+/* ---------- login (Firebase Auth: duas contas genéricas, criadas no console Firebase) ---------- */
 const frmLogin = $('#frmLogin'), erroLogin = $('#loginErro');
-const papelDe = u => u.startsWith('PCM') ? 'pcm' : u.startsWith('PRO') ? 'pro' : null;
-const EMAIL = u => u.toLowerCase() + '@mapa-src2.app';   // o Firebase pede e-mail; para o usuário continua PCM.X / PRO.X
-function modoLogin(m) {
-  modo = m; erroLogin.textContent = '';
-  const novo = m === 'registro';
-  $('#lblConf').hidden = !novo;
-  $('#loginBtn').textContent = novo ? 'Criar conta' : 'Entrar';
-  $('#loginTroca').textContent = novo ? 'Já tenho conta' : 'Registrar-se';
-  $('#loginEsqueci').hidden = novo;
-  frmLogin.elements.s.autocomplete = novo ? 'new-password' : 'current-password';
-}
-$('#loginTroca').onclick = () => modoLogin(modo === 'login' ? 'registro' : 'login');
-// shortcut: usuário não tem e-mail real, então não há "redefinir senha" automático; o PCM apaga a conta no console Firebase e a pessoa se registra de novo.
-$('#loginEsqueci').onclick = () => { erroLogin.textContent = 'Peça ao PCM para apagar sua conta no Firebase (Authentication) e registre-se de novo.'; };
+const PAPEIS = { MANUTSRC2: 'pcm', PRODUSRC2: 'pro' };   // manutenção administra; produção sinaliza vazamentos
+const papelDe = u => PAPEIS[u] || null;
+const EMAIL = u => u.toLowerCase() + '@mapa-src2.app';   // o Firebase pede e-mail; para quem usa continua MANUTSRC2 / PRODUSRC2
 frmLogin.addEventListener('submit', async e => {
   e.preventDefault();
   const el = frmLogin.elements, u = el.u.value.trim().toUpperCase(), s = el.s.value, btn = $('#loginBtn');
@@ -1054,29 +1039,23 @@ frmLogin.addEventListener('submit', async e => {
   if (!u || !s) return falha('Preencha usuário e senha.');
   btn.disabled = true;
   try {
+    if (!papelDe(u)) return falha('Usuário ou senha incorretos.');
     const f = await fb;
-    if (modo === 'registro') {
-      if (!papelDe(u)) return falha('O usuário deve começar com PCM ou PRO.');
-      if (!/^[A-Z0-9._-]{4,24}$/.test(u)) return falha('Use de 4 a 24 letras, números, ponto, hífen ou sublinhado.');
-      if (s.length < 6) return falha('A senha precisa de 6 ou mais caracteres.');
-      if (s !== el.c.value) return falha('As senhas não conferem.');
-      await f.createUserWithEmailAndPassword(f.auth, EMAIL(u), s);
-    } else await f.signInWithEmailAndPassword(f.auth, EMAIL(u), s);   // onAuthStateChanged chama entrar()
+    await f.signInWithEmailAndPassword(f.auth, EMAIL(u), s);   // onAuthStateChanged chama entrar()
   } catch (err) {
     const c = err?.code || '';
     falha(/invalid-credential|wrong-password|user-not-found|invalid-email/.test(c) ? 'Usuário ou senha incorretos.'
-      : c.includes('email-already-in-use') ? 'Esse usuário já existe.'
       : c.includes('network') ? 'Sem conexão com o servidor.'
       : c.includes('too-many-requests') ? 'Muitas tentativas. Aguarde alguns minutos.'
       : c.includes('api-key') ? 'Firebase não configurado neste site.'
       : 'Não foi possível entrar (' + (c || err) + ').');
   }
-  finally { btn.disabled = false; el.s.value = el.c.value = ''; }
+  finally { btn.disabled = false; el.s.value = ''; }
 });
 function entrar(u) {
   sessao = { u, papel: papelDe(u) };
   const adm = admin();
-  $('#quemU').textContent = u; $('#quemP').textContent = adm ? 'Administrador (PCM)' : 'Processos';
+  $('#quemU').textContent = u; $('#quemP').textContent = adm ? 'Manutenção (administrador)' : 'Produção';
   ROT_NOVO = adm ? '＋ Novo ponto' : '＋ Sinalizar vazamento'; $('#btnNovo').textContent = ROT_NOVO;
   VAZIO = adm ? 'Clique em um ponto do mapa. Botão direito numa área abre Detalhes.' : 'Para sinalizar um vazamento, use o botão "＋ Sinalizar vazamento" ou o botão direito no local.';
   $('#legExtra').textContent = adm ? 'Botão direito numa área: Detalhes · Arraste uma planilha SAP (.xlsx) para importar' : 'Botão direito no local: sinalizar vazamento';

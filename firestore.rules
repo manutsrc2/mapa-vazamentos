@@ -1,26 +1,23 @@
 rules_version = '2';
 // Cole no console Firebase > Firestore Database > Regras > Publicar.
-// Só quem está em LIBERADOS lê ou grava. Usuário PCM.X vira o e-mail pcm.x@mapa-src2.app (tudo minúsculo).
-// Para liberar um colega: ele se registra no site, você adiciona o e-mail dele aqui e publica de novo.
+// Duas contas genéricas, criadas em Authentication > Adicionar usuário:
+//   MANUTSRC2 = manutsrc2@mapa-src2.app (manutenção, administra tudo)
+//   PRODUSRC2 = produsrc2@mapa-src2.app (produção, sinaliza vazamentos)
 service cloud.firestore {
   match /databases/{database}/documents {
-    function liberado() {
-      return request.auth != null && request.auth.token.email in [
-        'pcm.paulo@mapa-src2.app',
-        'pcm.samuel@mapa-src2.app'
-      ];
-    }
-    function pcm() { return liberado() && request.auth.token.email.matches('pcm.*'); }
-    function eu() { return request.auth.token.email.split('@')[0].upper(); }
+    function email() { return request.auth.token.email; }
+    function liberado() { return request.auth != null && email() in ['manutsrc2@mapa-src2.app', 'produsrc2@mapa-src2.app']; }
+    function pcm() { return request.auth != null && email() == 'manutsrc2@mapa-src2.app'; }
+    function eu() { return email().split('@')[0].upper(); }
 
-    // pontos de vazamento: PRO cria e mexe só nos seus; PCM mexe em todos
+    // pontos de vazamento: produção cria e mexe só nos seus; manutenção mexe em todos
     match /pontos/{id} {
       allow read: if liberado();
       allow create: if pcm() || (liberado() && request.resource.data.autor == eu());
       allow update: if pcm() || (liberado() && resource.data.autor == eu() && request.resource.data.autor == eu());
       allow delete: if pcm() || (liberado() && resource.data.autor == eu());
     }
-    // layout, ordens SAP importadas, ocultos, sanadas: só PCM grava
+    // layout, ordens SAP importadas, ocultos, sanadas: só manutenção grava
     match /dados/{doc} {
       allow read: if liberado();
       allow write: if pcm();
