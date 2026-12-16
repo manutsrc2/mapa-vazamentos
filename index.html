@@ -342,7 +342,7 @@ let sel = null, adicionando = false, movendo = null, editando = null, pos = null
 
 /* ---------- dados compartilhados: Firebase (Firestore em tempo real + Auth) ---------- */
 // Console Firebase > Configurações do projeto > Seus apps > firebaseConfig. Não é segredo: quem protege os dados são as regras (firestore.rules).
-const FIREBASE = { apiKey: 'AIzaSyBckl58DhLAeRRkm2ZKO71FUvof1U_QbJM', authDomain: 'mapa-vazamentos-src2.firebaseapp.com', projectId: 'mapa-vazamentos-src2', appId: '1:600439397271:web:81f9946bfc009743c7c2d2' };
+const FIREBASE = { apiKey: 'AIzaSyCod6y_oBF8rnIk3j5O5CMKUT7CqiOLPRE', authDomain: 'mapa-vazamentos-manutsrc2.firebaseapp.com', projectId: 'mapa-vazamentos-manutsrc2', appId: '1:516038279954:web:fe8beac58f7f5d5a6029cb' };
 const fb = Promise.all(['app', 'auth', 'firestore'].map(m => import('https://www.gstatic.com/firebasejs/13.5.1/firebase-' + m + '.js')))
   .then(([app, auth, fs]) => { const a = app.initializeApp(FIREBASE); return { ...auth, ...fs, auth: auth.getAuth(a), db: fs.getFirestore(a) }; });
 let novos = [], ocultos = [], sapExtra = [], sanadas = [];
