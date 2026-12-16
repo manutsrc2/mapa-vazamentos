@@ -343,14 +343,57 @@ const mapa = $('#mapa'), palco = $('#palco'), elFormas = $('#formas'), det = $('
 const fQ = $('#fQ'), fO = $('#fO'), fDe = $('#fDe'), fAte = $('#fAte');
 let sel = null, adicionando = false, movendo = null, editando = null, pos = null;
 
-function ler(sufixo, padrao) { try { const v = JSON.parse(localStorage.getItem(CHAVE + sufixo)); return Array.isArray(v) ? v : padrao; } catch (e) { return padrao; } }
-let novos = ler('', []), ocultos = ler('.ocultos', []), sapExtra = ler('.sap', []), sanadas = ler('.sanadas', []);
-let formas = ler('.layout', null) || structuredClone(FORMAS0);
-function gravar(sufixo, valor) {
-  try { valor === null ? localStorage.removeItem(CHAVE + sufixo) : localStorage.setItem(CHAVE + sufixo, JSON.stringify(valor)); }
-  catch (e) { alert('Não foi possível salvar neste navegador. Use "Exportar backup" para não perder os dados.'); }
+/* ---------- dados compartilhados: Firebase (Firestore em tempo real + Auth) ---------- */
+// Console Firebase > Configurações do projeto > Seus apps > firebaseConfig. Não é segredo: quem protege os dados são as regras (firestore.rules).
+const FIREBASE = { apiKey: 'AIzaSyBckl58DhLAeRRkm2ZKO71FUvof1U_QbJM', authDomain: 'mapa-vazamentos-src2.firebaseapp.com', projectId: 'mapa-vazamentos-src2', appId: '1:600439397271:web:81f9946bfc009743c7c2d2' };
+const fb = Promise.all(['app', 'auth', 'firestore'].map(m => import('https://www.gstatic.com/firebasejs/13.5.1/firebase-' + m + '.js')))
+  .then(([app, auth, fs]) => { const a = app.initializeApp(FIREBASE); return { ...auth, ...fs, auth: auth.getAuth(a), db: fs.getFirestore(a) }; });
+let novos = [], ocultos = [], sapExtra = [], sanadas = [];
+let formas = structuredClone(FORMAS0);
+let gravados = new Map();   // id do ponto -> JSON como está no servidor
+const LISTAS = { '.ocultos': 'ocultos', '.sanadas': 'sanadas', '.sap': 'sap', '.layout': 'layout' };   // um documento cada em dados/
+const avisarErro = e => alert(e?.code === 'permission-denied' ? 'Sem permissão no servidor. Peça ao PCM para liberar seu usuário.' : 'Não foi possível salvar no servidor (' + (e?.code || e) + '). Verifique a conexão.');
+async function gravar(sufixo, valor) {
+  const f = await fb;
+  try { await f.setDoc(f.doc(f.db, 'dados', LISTAS[sufixo]), { j: JSON.stringify(valor) }); } catch (e) { avisarErro(e); }
 }
-function salvar() { gravar('', novos); gravar('.ocultos', ocultos); gravar('.sanadas', sanadas); }
+async function salvar() {   // grava só o que mudou: ponto a ponto, para dois usuários não apagarem o trabalho um do outro
+  const f = await fb, lote = f.writeBatch(f.db), ids = new Set();
+  for (const n of novos) { ids.add(n.id); const j = JSON.stringify(n); if (gravados.get(n.id) !== j) lote.set(f.doc(f.db, 'pontos', n.id), { autor: n.autor || '', j }); }
+  for (const id of gravados.keys()) if (!ids.has(id)) lote.delete(f.doc(f.db, 'pontos', id));
+  const listas = { '.ocultos': ocultos, '.sanadas': sanadas };
+  for (const [s, v] of Object.entries(listas)) if (JSON.stringify(v) !== servidor[s]) lote.set(f.doc(f.db, 'dados', LISTAS[s]), { j: JSON.stringify(v) });
+  try { await lote.commit(); } catch (e) { avisarErro(e); }
+}
+const servidor = {};   // sufixo -> JSON da lista como está no servidor
+let ouvindo = false;
+async function ouvir() {   // tempo real: toda mudança de qualquer usuário chega aqui
+  if (ouvindo) return; ouvindo = true;
+  const f = await fb;
+  const atualizar = () => {
+    if (sel?.startsWith('n:') && !novos.some(n => 'n:' + n.id === sel)) { sel = null; det.textContent = VAZIO; }
+    sel ? selecionar(sel) : desenhar();
+  };
+  f.onSnapshot(f.collection(f.db, 'pontos'), s => {
+    const porId = new Map(novos.map(n => [n.id, n]));   // reaproveita os objetos para não quebrar edição aberta
+    novos = s.docs.map(d => { const v = JSON.parse(d.data().j), n = porId.get(v.id); return n ? Object.assign(n, v) : v; });
+    gravados = new Map(s.docs.map(d => [d.id, d.data().j]));
+    atualizar();
+  }, avisarErro);
+  f.onSnapshot(f.collection(f.db, 'dados'), s => {
+    let layout = false;
+    for (const d of s.docs) {
+      const suf = '.' + d.id, j = d.data().j, v = JSON.parse(j);
+      servidor[suf] = j;
+      if (suf === '.layout') { if (j !== JSON.stringify(formas)) { formas = v || structuredClone(FORMAS0); layout = true; } }
+      else if (suf === '.ocultos') ocultos = v || [];
+      else if (suf === '.sanadas') sanadas = v || [];
+      else if (suf === '.sap') sapExtra = v || [];
+    }
+    if (layout) { cacheSalas = null; desenharFormas(); }
+    atualizar();
+  }, avisarErro);
+}
 function salvarLayout() { cacheSalas = null; gravar('.layout', formas); }
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dataBR = iso => iso ? iso.split('-').reverse().join('/') : '';
@@ -517,7 +560,7 @@ menu.addEventListener('keydown', e => {
 });
 $('#btnMais').onclick = e => {
   const r = e.currentTarget.getBoundingClientRect();
-  const sair = { t: 'Sair (' + sessao.u + ')', f: () => { try { sessionStorage.removeItem(CHAVE + '.sessao'); } catch (x) {} location.reload(); } };
+  const sair = { t: 'Sair (' + sessao.u + ')', f: () => fb.then(f => f.signOut(f.auth)).finally(() => location.reload()) };
   if (!admin()) return abrirMenu(r.right - 240, r.bottom + 4, [
     { t: 'Exportar meus pontos (enviar ao PCM)', f: () => baixar('pontos-' + sessao.u + '.json', JSON.stringify({ versao: 2, pontos: novos.filter(n => n.autor === sessao.u) }), 'application/json') },
     { t: 'Imprimir / PDF', f: () => { $('#zReset').click(); window.print(); } }, null, sair]);
@@ -986,28 +1029,23 @@ function csv() {
   baixar('vazamentos-SRC2.csv', '﻿' + linhas.map(l => l.map(c).join(';')).join('\r\n'), 'text/csv');
 }
 
-/* ---------- login (controle de perfil local; não é barreira de segurança: tudo roda no navegador) ---------- */
-let contas = ler('.contas', []), modo = 'login';   // login | registro | reset
+/* ---------- login (Firebase Auth: a conta vale em qualquer PC; o perfil vem do prefixo PCM / PRO) ---------- */
+let modo = 'login';   // login | registro
 const frmLogin = $('#frmLogin'), erroLogin = $('#loginErro');
 const papelDe = u => u.startsWith('PCM') ? 'pcm' : u.startsWith('PRO') ? 'pro' : null;
-const hexDe = buf => [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, '0')).join('');
-async function derivar(senha, salHex) {   // nunca guarda a senha: só o resultado de PBKDF2 com sal por conta
-  const chave = await crypto.subtle.importKey('raw', new TextEncoder().encode(senha), 'PBKDF2', false, ['deriveBits']);
-  const sal = Uint8Array.from(salHex.match(/../g), h => parseInt(h, 16));
-  return hexDe(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: sal, iterations: 150000, hash: 'SHA-256' }, chave, 256));
-}
+const EMAIL = u => u.toLowerCase() + '@mapa-src2.app';   // o Firebase pede e-mail; para o usuário continua PCM.X / PRO.X
 function modoLogin(m) {
   modo = m; erroLogin.textContent = '';
-  const novo = m !== 'login';
+  const novo = m === 'registro';
   $('#lblConf').hidden = !novo;
-  $('#lblSenha').firstChild.textContent = m === 'reset' ? 'Nova senha' : 'Senha';
-  $('#loginBtn').textContent = { login: 'Entrar', registro: 'Criar conta', reset: 'Redefinir senha' }[m];
+  $('#loginBtn').textContent = novo ? 'Criar conta' : 'Entrar';
   $('#loginTroca').textContent = novo ? 'Já tenho conta' : 'Registrar-se';
   $('#loginEsqueci').hidden = novo;
   frmLogin.elements.s.autocomplete = novo ? 'new-password' : 'current-password';
 }
 $('#loginTroca').onclick = () => modoLogin(modo === 'login' ? 'registro' : 'login');
-$('#loginEsqueci').onclick = () => modoLogin('reset');
+// shortcut: usuário não tem e-mail real, então não há "redefinir senha" automático; o PCM apaga a conta no console Firebase e a pessoa se registra de novo.
+$('#loginEsqueci').onclick = () => { erroLogin.textContent = 'Peça ao PCM para apagar sua conta no Firebase (Authentication) e registre-se de novo.'; };
 frmLogin.addEventListener('submit', async e => {
   e.preventDefault();
   const el = frmLogin.elements, u = el.u.value.trim().toUpperCase(), s = el.s.value, btn = $('#loginBtn');
@@ -1016,30 +1054,23 @@ frmLogin.addEventListener('submit', async e => {
   if (!u || !s) return falha('Preencha usuário e senha.');
   btn.disabled = true;
   try {
-    if (modo === 'reset') {
-      // shortcut: sem servidor/e-mail não há como provar identidade; qualquer um no PC redefine. Trocar por PCM redefinindo quando houver servidor.
-      const c = contas.find(c => c.u === u);
-      if (!c) return falha('Usuário não encontrado.');
-      if (s.length < 6) return falha('A senha precisa de 6 ou mais caracteres.');
-      if (s !== el.c.value) return falha('As senhas não conferem.');
-      c.sal = hexDe(crypto.getRandomValues(new Uint8Array(16)));
-      c.hash = await derivar(s, c.sal); gravar('.contas', contas);
-    } else if (modo === 'registro') {
+    const f = await fb;
+    if (modo === 'registro') {
       if (!papelDe(u)) return falha('O usuário deve começar com PCM ou PRO.');
       if (!/^[A-Z0-9._-]{4,24}$/.test(u)) return falha('Use de 4 a 24 letras, números, ponto, hífen ou sublinhado.');
       if (s.length < 6) return falha('A senha precisa de 6 ou mais caracteres.');
       if (s !== el.c.value) return falha('As senhas não conferem.');
-      if (contas.some(c => c.u === u)) return falha('Esse usuário já existe.');
-      const sal = hexDe(crypto.getRandomValues(new Uint8Array(16)));
-      contas.push({ u, sal, hash: await derivar(s, sal) }); gravar('.contas', contas);
-    } else {
-      const c = contas.find(c => c.u === u);
-      // mesma mensagem para usuário inexistente e senha errada
-      if (!c || await derivar(s, c.sal) !== c.hash) return falha('Usuário ou senha incorretos.');
-    }
-    try { sessionStorage.setItem(CHAVE + '.sessao', u); } catch (x) {}
-    entrar(u);
-  } catch (err) { falha('Este navegador não permite o login local. Use Edge ou Chrome atualizado.'); }
+      await f.createUserWithEmailAndPassword(f.auth, EMAIL(u), s);
+    } else await f.signInWithEmailAndPassword(f.auth, EMAIL(u), s);   // onAuthStateChanged chama entrar()
+  } catch (err) {
+    const c = err?.code || '';
+    falha(/invalid-credential|wrong-password|user-not-found|invalid-email/.test(c) ? 'Usuário ou senha incorretos.'
+      : c.includes('email-already-in-use') ? 'Esse usuário já existe.'
+      : c.includes('network') ? 'Sem conexão com o servidor.'
+      : c.includes('too-many-requests') ? 'Muitas tentativas. Aguarde alguns minutos.'
+      : c.includes('api-key') ? 'Firebase não configurado neste site.'
+      : 'Não foi possível entrar (' + (c || err) + ').');
+  }
   finally { btn.disabled = false; el.s.value = el.c.value = ''; }
 });
 function entrar(u) {
@@ -1050,12 +1081,11 @@ function entrar(u) {
   VAZIO = adm ? 'Clique em um ponto do mapa. Botão direito numa área abre Detalhes.' : 'Para sinalizar um vazamento, use o botão "＋ Sinalizar vazamento" ou o botão direito no local.';
   $('#legExtra').textContent = adm ? 'Botão direito numa área: Detalhes · Arraste uma planilha SAP (.xlsx) para importar' : 'Botão direito no local: sinalizar vazamento';
   document.body.classList.remove('fora');
-  aplicar(); desenharFormas(); desenhar();
+  aplicar(); desenharFormas(); desenhar(); ouvir();
 }
-(() => {   // sessão continua enquanto a aba estiver aberta
-  let u = null; try { u = sessionStorage.getItem(CHAVE + '.sessao'); } catch (x) {}
-  if (u && contas.some(c => c.u === u)) entrar(u); else frmLogin.elements.u.focus();
-})();
+fb.then(f => f.onAuthStateChanged(f.auth, us => {   // sessão fica salva pelo Firebase neste navegador
+  if (us) entrar(us.email.split('@')[0].toUpperCase()); else frmLogin.elements.u.focus();
+})).catch(() => { erroLogin.textContent = 'Firebase não carregou. Verifique a conexão.'; });
 </script>
 </body>
 </html>

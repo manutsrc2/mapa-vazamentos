@@ -1,0 +1,28 @@
+rules_version = '2';
+// Cole no console Firebase > Firestore Database > Regras > Publicar.
+// Só quem está em LIBERADOS lê ou grava. Usuário PCM.X vira o e-mail pcm.x@mapa-src2.app (tudo minúsculo).
+// Para liberar um colega: ele se registra no site, você adiciona o e-mail dele aqui e publica de novo.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function liberado() {
+      return request.auth != null && request.auth.token.email in [
+        'pcm.paulo@mapa-src2.app'
+      ];
+    }
+    function pcm() { return liberado() && request.auth.token.email.matches('pcm.*'); }
+    function eu() { return request.auth.token.email.split('@')[0].upper(); }
+
+    // pontos de vazamento: PRO cria e mexe só nos seus; PCM mexe em todos
+    match /pontos/{id} {
+      allow read: if liberado();
+      allow create: if pcm() || (liberado() && request.resource.data.autor == eu());
+      allow update: if pcm() || (liberado() && resource.data.autor == eu() && request.resource.data.autor == eu());
+      allow delete: if pcm() || (liberado() && resource.data.autor == eu());
+    }
+    // layout, ordens SAP importadas, ocultos, sanadas: só PCM grava
+    match /dados/{doc} {
+      allow read: if liberado();
+      allow write: if pcm();
+    }
+  }
+}
