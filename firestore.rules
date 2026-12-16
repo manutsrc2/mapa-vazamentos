@@ -6,7 +6,8 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function liberado() {
       return request.auth != null && request.auth.token.email in [
-        'pcm.paulo@mapa-src2.app'
+        'pcm.paulo@mapa-src2.app',
+        'pcm.samuel@mapa-src2.app'
       ];
     }
     function pcm() { return liberado() && request.auth.token.email.matches('pcm.*'); }
