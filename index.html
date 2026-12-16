@@ -1,0 +1,1061 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mapa de Vazamentos – SRC2</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='135 135 297 297'%3E%3Cpath fill='%230057B7' d='M425.2 283.5C425.2 205.2 361.7 141.8 283.5 141.8 205.2 141.8 141.8 205.3 141.8 283.5 141.8 361.8 205.3 425.2 283.5 425.2 361.7 425.2 425.2 361.7 425.2 283.5M171.3 221.8 240.3 221.8 183.4 362.5 384.1 362.5C360.7 392.3 324.3 411.4 283.4 411.4 212.7 411.4 155.4 354.1 155.4 283.4 155.5 261.1 161.2 240.1 171.3 221.8M365.5 283 365.5 265.7 330.8 265.7 330.8 221.9 395.5 221.9C405.6 240.2 411.3 261.2 411.3 283.6 411.3 306 405.6 327 395.5 345.3L231.7 345.3 288.5 204.6 182.8 204.6C206.2 174.8 242.6 155.7 283.5 155.7 324.3 155.7 360.7 174.8 384.2 204.6L292.7 204.6 292.7 332.6 330.9 332.6 330.9 283 365.5 283Z'/%3E%3C/svg%3E">
+<style>
+  :root { --topo:#0057B7; --azul:#0057B7; --azul-esc:#003f87; --realce:#e8f1fb; --borda:#e3e8ee; --fundo:#f5f7f9; --cartao:#fff; --campo:#fff; --borda-campo:#b3bcc6;
+          --texto:#18222d; --suave:#566371; --serie:#0057B7; --sap:#c92a2a; --novo:#f08c00; --ok:#2b8a3e; --aviso:#fff4e0; --raio:.625rem; color-scheme:light; }
+  :root[data-tema=escuro] { --topo:#0b2c52; --azul:#3d8bfd; --azul-esc:#8ab8ff; --realce:#223246; --borda:#2b3746; --fundo:#0f151c; --cartao:#18212b; --campo:#101820; --borda-campo:#3c4a5a;
+          --texto:#e6ebf0; --suave:#9aa7b4; --serie:#4c9aff; --sap:#f06565; --novo:#f5a623; --ok:#4cc26a; --aviso:#3a2c10; color-scheme:dark; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; font:0.875rem/1.45 "Segoe UI",system-ui,Arial,sans-serif; color:var(--texto); background:var(--fundo); }
+  :focus-visible { outline:3px solid #ffb703; outline-offset:2px; }
+  body.soltar::after { content:"Solte a planilha SAP (.xlsx) para importar"; position:fixed; inset:.75rem; z-index:50; display:grid; place-items:center;
+        font-size:1.5rem; font-weight:600; color:#fff; background:rgba(0,60,130,.85); border:4px dashed #fff; border-radius:1rem; pointer-events:none; }
+
+  header { background:var(--topo); color:#fff; padding:0 1rem; display:flex; flex-wrap:wrap; gap:0 1rem; align-items:center; min-height:3.25rem; }
+  .marca { display:flex; align-items:center; gap:.625rem; }
+  .marca svg { width:2.25rem; height:2.25rem; flex:none; }
+  .marca h1 { font-size:1rem; font-weight:600; margin:0; white-space:nowrap; }
+  .abas { display:flex; align-self:stretch; }
+  .abas button { background:none; border:0; border-radius:0; color:rgba(255,255,255,.8); padding:0 1rem; font-weight:600; border-bottom:3px solid transparent; border-top:3px solid transparent; }
+  .abas button:hover { background:rgba(255,255,255,.1); color:#fff; }
+  .abas button[aria-selected=true] { color:#fff; border-bottom-color:#fff; }
+  .topo-dir { display:flex; gap:.5rem; padding:.5rem 0; }
+
+  button { font:inherit; padding:.4rem .8rem; border:1px solid var(--borda-campo); border-radius:.375rem; background:var(--cartao); color:var(--texto); cursor:pointer; transition:background .15s,border-color .15s; }
+  button:hover { background:var(--realce); }
+  .topo-dir button { background:rgba(255,255,255,.12); border-color:rgba(255,255,255,.35); color:#fff; }
+  .topo-dir button:hover { background:rgba(255,255,255,.24); }
+  .topo-dir button.primario, .topo-dir button.primario:hover { background:#fff; border-color:#fff; color:#003f87; font-weight:700; }
+  button.primario { background:#0057B7; border-color:#0057B7; color:#fff; font-weight:600; }
+  button.primario:hover { background:#003f87; }
+  button.perigo { color:var(--sap); }
+
+  #aviso { background:var(--aviso); border-bottom:2px solid var(--novo); padding:.4rem 1rem; font-weight:600; display:flex; gap:.75rem; align-items:center; }
+
+  .barra { display:flex; flex-wrap:wrap; gap:.5rem; padding:.5rem 1rem; align-items:center; background:var(--cartao); border-bottom:1px solid var(--borda); }
+  input, select, textarea { font:inherit; color:var(--texto); background:var(--campo); border:1px solid var(--borda-campo); border-radius:.375rem; }
+  .barra input, .barra select { padding:.3rem .5rem; }
+  .barra input[type=search] { flex:1 1 12rem; min-width:8rem; max-width:26rem; }
+  .barra label { color:var(--suave); font-size:.75rem; display:flex; align-items:center; gap:.3rem; }
+  .barra #fLimpa { border-color:transparent; color:var(--azul); padding-inline:.4rem; background:none; }
+  .barra .cont { margin-left:auto; color:var(--suave); font-size:.8125rem; }
+
+  main { display:grid; grid-template-columns:minmax(0,1fr); gap:.75rem; padding:.75rem 1rem; }
+  @media (min-width:1000px) { #vMapa { grid-template-columns:minmax(0,1fr) 20rem; } }
+  .cartao { background:var(--cartao); border:1px solid var(--borda); border-radius:var(--raio); overflow:hidden; }
+
+  /* palco = slide 16:9 inteiro; #mapa mostra só a faixa útil (corta 7% em cima e 8% embaixo) */
+  #mapa { position:relative; overflow:hidden; aspect-ratio:16 / 7.65; touch-action:none; cursor:grab; background:#c9d3da; }
+  #mapa.arrastando { cursor:grabbing; }
+  #palco { position:absolute; left:0; top:0; width:100%; aspect-ratio:16 / 9; transform-origin:0 0; container-type:inline-size; }
+  #formas { position:absolute; inset:0; background:#c9d3da; }
+  :root[data-tema=escuro] #formas { filter:brightness(.78) contrast(1.05); }
+  :root[data-tema=escuro] #mapa { background:#9ca4a9; }
+  .forma { position:absolute; display:flex; align-items:center; justify-content:center; text-align:center; white-space:pre-line; line-height:1.12;
+           font-family:Arial,sans-serif; border:max(.5px,.09cqw) solid transparent; user-select:none; }
+  .forma.pad { padding:0 .7cqw; }
+  .forma.vert span { writing-mode:vertical-rl; transform:rotate(180deg); }
+  .forma svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+  .forma.editando { z-index:5; outline:max(2px,.25cqw) dashed var(--novo); outline-offset:.15cqw; cursor:move; }
+  .alca { position:absolute; right:0; bottom:0; width:calc(16px / var(--z,1)); height:calc(16px / var(--z,1)); transform:translate(50%,50%);
+          background:var(--novo); border:calc(2px / var(--z,1)) solid #fff; border-radius:50%; cursor:nwse-resize; }
+  #mapa.adicionando { cursor:crosshair; outline:3px dashed var(--novo); outline-offset:-3px; }
+  #mapa.adicionando .pino { pointer-events:none; opacity:.5; }
+  .zoom { position:absolute; right:.5rem; top:.5rem; display:flex; flex-direction:column; border-radius:.5rem; overflow:hidden; box-shadow:0 1px 6px rgba(0,0,0,.3); }
+  .zoom button { width:2rem; height:2rem; padding:0; font-size:1.125rem; line-height:1; border:0; border-radius:0; border-bottom:1px solid var(--borda); }
+  .zoom button:last-child { border-bottom:0; }
+
+  /* ponta do pino = canto inferior esquerdo; escala inversa mantém o tamanho ao dar zoom */
+  .pino { position:absolute; z-index:6; width:var(--t,26px); height:var(--t,26px); padding:0; border:2px solid #fff; background:#c92a2a;
+          border-radius:50% 50% 50% 0; transform:translate(0,-100%) rotate(-45deg) scale(calc(1 / var(--z,1))); transform-origin:0 100%;
+          box-shadow:-2px 2px 5px rgba(0,0,0,.45); transition:filter .15s;
+          translate:calc(var(--dx,0px) / var(--z,1)) calc(var(--dy,0px) / var(--z,1)); }
+  .pino.leque { z-index:9; }
+  .pino span { display:block; transform:rotate(45deg); color:#fff; font-weight:700; font-size:12px; line-height:calc(var(--t,26px) - 4px); }
+  .pino.resolvido { background:#2b8a3e; }
+  button.pino:hover { z-index:8; filter:brightness(1.12); background:#c92a2a; border-color:#fff; }
+  button.pino.resolvido:hover { background:#2b8a3e; }
+  .pct { flex:1 1 auto; justify-content:center; display:flex; align-items:center; gap:.5rem; font-size:.8125rem; white-space:nowrap; }
+  .pct .trilho { width:6rem; height:.5rem; border-radius:1rem; background:#c92a2a; overflow:hidden; }
+  .pct .trilho i { display:block; height:100%; background:#2b8a3e; }
+  .pino.sel { z-index:7; border-color:#111; box-shadow:0 0 0 3px #fff, 0 0 0 5px #111; }
+  @media (prefers-reduced-motion:no-preference) {
+    .pino.sel { animation:pulso 1.4s ease-out infinite; }
+    .pino { transition:filter .15s, translate .35s cubic-bezier(.2,.9,.3,1.25); }
+    @keyframes pulso { 0% { box-shadow:0 0 0 2px #fff, 0 0 0 4px #111, 0 0 0 4px rgba(17,17,17,.45); } 100% { box-shadow:0 0 0 2px #fff, 0 0 0 4px #111, 0 0 0 16px rgba(17,17,17,0); } }
+  }
+
+  .legenda { display:flex; flex-wrap:wrap; gap:.25rem 1rem; padding:.5rem .75rem; font-size:.75rem; color:var(--suave); }
+  .legenda i { display:inline-block; width:.625rem; height:.625rem; border-radius:50%; margin-right:.35rem; }
+  .legenda .extra { margin-left:auto; }
+
+  aside { display:flex; flex-direction:column; gap:.75rem; min-width:0; }
+  aside section, .graf { padding:.75rem; }
+  h2 { font-size:.75rem; margin:0 0 .5rem; color:var(--suave); text-transform:uppercase; letter-spacing:.07em; font-weight:700; }
+  .item { border-top:1px solid var(--borda); padding:.5rem 0; }
+  .item:first-of-type { border-top:0; padding-top:0; }
+  .item b { display:block; font-size:.9375rem; }
+  .item small { color:var(--suave); display:block; margin-top:.125rem; }
+  .acoes { margin-top:.5rem; display:flex; gap:.375rem; flex-wrap:wrap; }
+  .etq { display:inline-block; padding:.05rem .5rem; border-radius:1rem; font-size:.6875rem; font-weight:700; color:#fff; margin-top:.25rem; }
+  .etq.escura { color:#231400; }
+  #lista { max-height:22rem; overflow:auto; }
+  .linha { display:flex; gap:.5rem; align-items:center; width:100%; text-align:left; border:0; border-top:1px solid var(--borda); border-radius:0; padding:.4rem .25rem; background:none; }
+  .linha:first-child { border-top:0; }
+  .linha:hover { background:var(--realce); }
+  .linha strong { flex:0 0 2.9rem; }
+  .linha span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .vazio { color:var(--suave); padding:.25rem 0; }
+
+  /* ---------- gráficos ---------- */
+  .kpis { display:grid; grid-template-columns:repeat(2,1fr); gap:.75rem; }
+  .kpi { background:var(--cartao); border:1px solid var(--borda); border-radius:var(--raio); padding:.625rem .875rem; }
+  .kpi b { display:block; font-size:1.75rem; line-height:1.15; font-weight:600; font-variant-numeric:tabular-nums; }
+  .kpi span { color:var(--suave); font-size:.75rem; }
+  .grafs { display:grid; grid-template-columns:minmax(0,1fr); gap:.75rem; }
+  @media (min-width:800px) { .kpis { grid-template-columns:repeat(4,1fr); } .grafs { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  .graf p { margin:-.25rem 0 .5rem; color:var(--suave); font-size:.75rem; }
+  .hb { display:grid; grid-template-columns:minmax(3rem,max-content) 1fr 1.75rem; gap:.5rem; align-items:center; width:100%; border:0; border-radius:.25rem; background:none; padding:.3rem .25rem; text-align:left; }
+  .hb:hover { background:var(--realce); }
+  .hb span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:13rem; }
+  .hb i { display:block; height:.75rem; min-width:2px; background:var(--cor,var(--serie)); border-radius:0 4px 4px 0; }
+  .hb em { font-style:normal; font-weight:600; text-align:right; font-variant-numeric:tabular-nums; }
+  .cols { display:flex; align-items:flex-end; gap:2px; border-bottom:1px solid var(--borda); padding-top:.5rem; }
+  .col { flex:1 1 0; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; border:0; border-radius:.25rem .25rem 0 0; background:none; padding:.25rem 0 0; }
+  .col:hover { background:var(--realce); }
+  .col em { font-style:normal; font-weight:600; font-size:.75rem; font-variant-numeric:tabular-nums; }
+  .col i { display:block; width:min(70%,1.75rem); background:var(--serie); border-radius:4px 4px 0 0; }
+  .rotulos { display:flex; gap:2px; }
+  .rotulos small { flex:1 1 0; min-width:0; text-align:center; color:var(--suave); font-size:.6875rem; padding-top:.25rem; white-space:nowrap; overflow:hidden; }
+  #dica { position:fixed; z-index:30; pointer-events:none; background:#0c1218; color:#fff; padding:.3rem .55rem; border-radius:.375rem; font-size:.75rem; max-width:18rem; box-shadow:0 4px 14px rgba(0,0,0,.3); }
+
+  #menu { position:fixed; z-index:20; display:flex; flex-direction:column; min-width:13rem; max-width:22rem; padding:.25rem; background:var(--cartao); border:1px solid var(--borda); border-radius:.5rem; box-shadow:0 8px 28px rgba(0,10,30,.35); }
+  #menu button { border:0; text-align:left; border-radius:.25rem; padding:.45rem .7rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #menu button.forte { font-weight:700; }
+  #menu hr { border:0; border-top:1px solid var(--borda); margin:.25rem 0; width:100%; }
+
+  dialog { border:1px solid var(--borda); border-radius:.75rem; padding:1.25rem; width:min(28rem,92vw); box-shadow:0 20px 60px rgba(0,10,30,.45); color:var(--texto); background:var(--cartao); }
+  dialog::backdrop { background:rgba(0,15,40,.55); }
+  dialog h2 { font-size:1rem; text-transform:none; letter-spacing:0; color:var(--texto); }
+  dialog label { display:block; margin-top:.625rem; font-weight:600; font-size:.8125rem; }
+  dialog input, dialog select, dialog textarea { width:100%; padding:.4rem; margin-top:.2rem; }
+  dialog input[type=color] { padding:.1rem; height:2.1rem; }
+  dialog label.marcar { display:flex; align-items:center; gap:.4rem; font-weight:400; }
+  dialog label.marcar input { width:auto; margin:0; }
+  dialog .linha2 { display:grid; grid-template-columns:1fr 1fr; gap:.625rem; }
+  dialog .linha3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:.625rem; }
+  dialog menu { display:flex; justify-content:flex-end; gap:.5rem; padding:0; margin:1rem 0 0; }
+  dialog .info { margin-top:.75rem; padding:.5rem .625rem; background:var(--realce); border-radius:.375rem; font-size:.8125rem; display:flex; gap:.5rem; align-items:center; justify-content:space-between; }
+  dialog pre { white-space:pre-wrap; font:inherit; margin:.25rem 0 0; color:var(--suave); }
+
+  /* ---------- login ---------- */
+  body.fora > :not(#login), body:not(.fora) > #login { display:none !important; }
+  #login { min-height:100vh; display:grid; place-items:center; padding:1.5rem 1rem;
+           background:radial-gradient(60rem 30rem at 50% -10%, var(--realce), transparent), var(--fundo); }
+  .login-cartao { width:min(23rem,100%); background:var(--cartao); border:1px solid var(--borda); border-radius:1rem; padding:2rem 1.75rem 1.5rem;
+                  box-shadow:0 12px 40px rgba(0,20,50,.12); text-align:center; }
+  .login-logo { width:6.5rem; height:6.5rem; margin:0 auto 1rem; border-radius:50%; background:#0057B7; display:grid; place-items:center; box-shadow:0 6px 18px rgba(0,87,183,.35); }
+  .login-logo svg { width:5rem; height:5rem; }
+  .login-cartao h1 { font-size:1.25rem; margin:0; }
+  .login-cartao > p { margin:.25rem 0 1.25rem; color:var(--suave); font-size:.8125rem; }
+  .login-cartao form { text-align:left; }
+  .login-cartao label { display:block; margin-top:.75rem; font-weight:600; font-size:.8125rem; }
+  .login-cartao input { width:100%; padding:.55rem .65rem; margin-top:.25rem; border-radius:.5rem; }
+  .login-cartao .primario { width:100%; margin-top:1.25rem; padding:.6rem; border-radius:.5rem; }
+  .login-cartao .troca { width:100%; margin-top:.5rem; border-color:transparent; background:none; color:var(--azul); font-weight:600; }
+  #loginErro { margin:.75rem 0 0; color:var(--sap); font-size:.8125rem; font-weight:600; min-height:1.2em; }
+  .quem { align-self:center; font-size:.75rem; line-height:1.2; text-align:right; opacity:.9; }
+  .quem b { display:block; font-size:.8125rem; }
+
+  @media print {
+    :root, :root[data-tema=escuro] { --fundo:#fff; --cartao:#fff; --texto:#111; --suave:#444; --borda:#ccc; --realce:#eee; --serie:#0057B7; --topo:#0057B7; }
+    * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    #formas { filter:none !important; }
+    .topo-dir, .abas, .barra, .zoom, #aviso, .acoes, #menu, #dica, #login { display:none !important; }
+    main { grid-template-columns:1fr !important; padding:.5rem 0; }
+    #lista { max-height:none; overflow:visible; }
+    .cartao { break-inside:avoid; }
+  }
+</style>
+</head>
+<body class="fora">
+<section id="login" aria-labelledby="loginTit">
+  <div class="login-cartao">
+    <div class="login-logo"><svg viewBox="135 135 297 297" role="img" aria-label="ZF"><path fill="#fff" d="M425.2 283.5C425.2 205.2 361.7 141.8 283.5 141.8 205.2 141.8 141.8 205.3 141.8 283.5 141.8 361.8 205.3 425.2 283.5 425.2 361.7 425.2 425.2 361.7 425.2 283.5M171.3 221.8 240.3 221.8 183.4 362.5 384.1 362.5C360.7 392.3 324.3 411.4 283.4 411.4 212.7 411.4 155.4 354.1 155.4 283.4 155.5 261.1 161.2 240.1 171.3 221.8M365.5 283 365.5 265.7 330.8 265.7 330.8 221.9 395.5 221.9C405.6 240.2 411.3 261.2 411.3 283.6 411.3 306 405.6 327 395.5 345.3L231.7 345.3 288.5 204.6 182.8 204.6C206.2 174.8 242.6 155.7 283.5 155.7 324.3 155.7 360.7 174.8 384.2 204.6L292.7 204.6 292.7 332.6 330.9 332.6 330.9 283 365.5 283Z"/></svg></div>
+    <h1 id="loginTit">Mapa de Vazamentos</h1>
+    <p>Manutenção SRC2</p>
+    <form id="frmLogin" novalidate>
+      <label>Usuário<input name="u" autocomplete="username" autocapitalize="characters" spellcheck="false" maxlength="24" required aria-describedby="loginErro"></label>
+      <label id="lblSenha">Senha<input name="s" type="password" autocomplete="current-password" maxlength="64" required aria-describedby="loginErro"></label>
+      <label id="lblConf" hidden>Confirmar senha<input name="c" type="password" autocomplete="new-password" maxlength="64"></label>
+      <p id="loginErro" role="alert"></p>
+      <button class="primario" id="loginBtn">Entrar</button>
+      <button type="button" class="troca" id="loginTroca">Registrar-se</button>
+      <button type="button" class="troca" id="loginEsqueci">Esqueci a senha</button>
+    </form>
+  </div>
+</section>
+<header>
+  <div class="marca">
+    <svg viewBox="135 135 297 297" role="img" aria-label="ZF"><path fill="#fff" d="M425.2 283.5C425.2 205.2 361.7 141.8 283.5 141.8 205.2 141.8 141.8 205.3 141.8 283.5 141.8 361.8 205.3 425.2 283.5 425.2 361.7 425.2 425.2 361.7 425.2 283.5M171.3 221.8 240.3 221.8 183.4 362.5 384.1 362.5C360.7 392.3 324.3 411.4 283.4 411.4 212.7 411.4 155.4 354.1 155.4 283.4 155.5 261.1 161.2 240.1 171.3 221.8M365.5 283 365.5 265.7 330.8 265.7 330.8 221.9 395.5 221.9C405.6 240.2 411.3 261.2 411.3 283.6 411.3 306 405.6 327 395.5 345.3L231.7 345.3 288.5 204.6 182.8 204.6C206.2 174.8 242.6 155.7 283.5 155.7 324.3 155.7 360.7 174.8 384.2 204.6L292.7 204.6 292.7 332.6 330.9 332.6 330.9 283 365.5 283Z"/></svg>
+    <h1>Mapa de Vazamentos · SRC2</h1>
+  </div>
+  <nav class="abas" role="tablist" aria-label="Visualização">
+    <button role="tab" id="tMapa" aria-selected="true" aria-controls="vMapa">Mapa</button>
+    <button role="tab" id="tGraf" aria-selected="false" aria-controls="vGraf">Gráficos</button>
+  </nav>
+  <span class="pct" id="pct" title="Pontos sanados sobre o total visível"></span>
+  <div class="topo-dir">
+    <span class="quem"><b id="quemU"></b><span id="quemP"></span></span>
+    <button class="primario" id="btnNovo">＋ Novo ponto</button>
+    <button id="btnTema" aria-label="Alternar modo escuro" title="Modo claro / escuro">☾</button>
+    <button id="btnMais" aria-haspopup="menu" aria-label="Mais opções" title="Mais opções">⋯</button>
+  </div>
+  <input type="file" id="arq" accept=".json" hidden>
+  <input type="file" id="arqSap" accept=".xlsx" hidden>
+</header>
+<div id="aviso" role="status" hidden><span></span><button id="avisoBtn">Concluir</button></div>
+<div class="barra">
+  <input type="search" id="fQ" placeholder="Buscar sala, equipamento, descrição, responsável…" aria-label="Buscar">
+  <select id="fO" aria-label="Origem / status">
+    <option value="">Todos</option><option value="sap">Histórico SAP</option>
+    <option value="aberto">Adicionados – abertos</option><option value="resolvido">Adicionados – sanados</option>
+  </select>
+  <label>De <input type="date" id="fDe"></label>
+  <label>Até <input type="date" id="fAte"></label>
+  <button id="fLimpa" hidden>Limpar filtros</button>
+  <span class="cont"><span id="qtd"></span> pontos</span>
+</div>
+
+<main id="vMapa" role="tabpanel" aria-labelledby="tMapa">
+  <div class="cartao">
+    <div id="mapa">
+      <div id="palco"><div id="formas"></div></div>
+      <div class="zoom">
+        <button id="zMais" title="Aproximar" aria-label="Aproximar">+</button>
+        <button id="zMenos" title="Afastar" aria-label="Afastar">−</button>
+        <button id="zReset" title="Ver mapa inteiro" aria-label="Ver mapa inteiro">⟲</button>
+      </div>
+    </div>
+    <div class="legenda">
+      <span><i style="background:#c92a2a"></i>Aberto</span>
+      <span><i style="background:#2b8a3e"></i>Sanado</span>
+      <span>Número no pino = ordens SAP da sala</span>
+      <span class="extra" id="legExtra"></span>
+    </div>
+  </div>
+  <aside>
+    <section class="cartao"><h2>Detalhes</h2><div id="det"></div></section>
+    <section class="cartao"><h2>Pontos</h2><div id="lista"></div></section>
+  </aside>
+</main>
+
+<main id="vGraf" role="tabpanel" aria-labelledby="tGraf" hidden>
+  <div class="kpis">
+    <div class="kpi"><b id="kOrd">0</b><span>Ordens SAP</span></div>
+    <div class="kpi"><b id="kSalas">0</b><span>Salas afetadas</span></div>
+    <div class="kpi"><b id="kAb">0</b><span>Adicionados abertos</span></div>
+    <div class="kpi"><b id="kRes">0</b><span>Adicionados sanados</span></div>
+  </div>
+  <div class="grafs">
+    <section class="cartao graf"><h2>Ocorrências por sala</h2><p>Clique numa barra para filtrar por essa sala.</p><div id="gSala"></div></section>
+    <section class="cartao graf"><h2>Ocorrências por mês</h2><p>Clique numa coluna para filtrar o período.</p><div id="gMes"></div></section>
+    <section class="cartao graf"><h2>Por responsável</h2><p>Clique numa barra para filtrar por essa pessoa.</p><div id="gResp"></div></section>
+    <section class="cartao graf"><h2>Por origem e status</h2><p>Clique numa barra para filtrar.</p><div id="gStatus"></div></section>
+  </div>
+</main>
+
+<div id="menu" role="menu" hidden></div>
+<div id="dica" role="tooltip" hidden></div>
+
+<dialog id="dlg">
+  <form method="dialog" id="frm">
+    <h2 id="dlgTit">Novo ponto de vazamento</h2>
+    <div class="linha2">
+      <label>Sala / célula<input name="sala" list="salas" required maxlength="12"></label>
+      <label>Data<input name="data" type="date" required></label>
+    </div>
+    <label>Descrição<textarea name="desc" rows="3" required maxlength="300" placeholder="Ex.: vazamento de óleo na unidade hidráulica"></textarea></label>
+    <div class="linha2">
+      <label>Tipo<select name="tipo"><option>Óleo hidráulico</option><option>Óleo lubrificante</option><option>Fluido refrigerante</option><option>Ar comprimido</option><option>Água</option><option>Outro</option></select></label>
+      <label>Gravidade<select name="grav"><option>Baixa</option><option selected>Média</option><option>Alta</option></select></label>
+    </div>
+    <div class="linha2">
+      <label>Responsável<input name="resp" maxlength="60"></label>
+      <label>Nota / Ordem SAP<input name="ordem" maxlength="20"></label>
+    </div>
+    <label>Status<select name="status"><option>Aberto</option><option value="Resolvido">Sanado</option></select></label>
+    <menu><button type="button" class="fecha">Cancelar</button><button class="primario" value="ok">Salvar</button></menu>
+  </form>
+  <datalist id="salas"></datalist>
+</dialog>
+
+<dialog id="dlgArea">
+  <form method="dialog" id="frmArea">
+    <h2>Detalhes da área</h2>
+    <label>Nome da área / máquina<textarea name="nome" rows="2" maxlength="120"></textarea></label>
+    <div class="linha2">
+      <label>Código da sala / célula<input name="cod" maxlength="12" placeholder="Ex.: A020"></label>
+      <label>Tamanho do texto (pt)<input name="tam" type="number" min="2" max="24" step="0.5"></label>
+    </div>
+    <div class="linha3">
+      <label>Cor de fundo<input name="fundo" type="color"></label>
+      <label>Cor do texto<input name="texto" type="color"></label>
+      <label>Cor da borda<input name="borda" type="color"></label>
+    </div>
+    <label class="marcar"><input name="semFundo" type="checkbox"> Sem fundo (transparente)</label>
+    <div class="info"><span id="areaOcorr"></span><button type="button" id="areaVer">Ver ocorrências</button></div>
+    <div class="acoes">
+      <button type="button" id="areaMover">Mover / redimensionar</button>
+      <button type="button" id="areaDup">Duplicar</button>
+      <button type="button" id="areaFrente">Trazer para frente</button>
+      <button type="button" id="areaPonto">＋ Ponto de vazamento aqui</button>
+      <button type="button" id="areaExcluir" class="perigo">Excluir área</button>
+    </div>
+    <menu><button type="button" class="fecha">Cancelar</button><button class="primario" value="ok">Salvar</button></menu>
+  </form>
+</dialog>
+
+<dialog id="dlgImp">
+  <form method="dialog">
+    <h2>Importar planilha SAP</h2>
+    <pre id="impTxt"></pre>
+    <menu><button value="">Cancelar</button><button value="todas" id="impTodas">Todas</button><button class="primario" value="vaz" id="impVaz">Só vazamentos</button></menu>
+  </form>
+</dialog>
+
+<script>
+const FORMAS0 = [{"x":0.304,"y":0.3667,"w":0.0182,"h":0.0186,"f":"#ffffff","l":"#333399","t":"D080","s":300,"b":1,"c":"#000000","q":1,"id":"f0","e":"f113"},{"x":0.4021,"y":0.3277,"w":0.081,"h":0.5593,"f":"#edebe8","l":"","t":"","id":"f1"},{"x":0.2993,"y":0.3282,"w":0.0905,"h":0.5593,"f":"#edebe8","l":"","t":"","id":"f2"},{"x":0.2023,"y":0.3277,"w":0.0854,"h":0.5593,"f":"#edebe8","l":"","t":"","id":"f3"},{"x":0.1102,"y":0.3277,"w":0.081,"h":0.5593,"f":"#edebe8","l":"","t":"","id":"f4"},{"x":0.097,"y":0.891,"w":0.0101,"h":0.0193,"f":"#ffffff","l":"#333399","t":"A","s":500,"b":1,"c":"#000000","p":1,"id":"f5"},{"x":0.1942,"y":0.891,"w":0.01,"h":0.0193,"f":"#ffffff","l":"#333399","t":"B","s":500,"b":1,"c":"#000000","p":1,"id":"f6"},{"x":0.2912,"y":0.8914,"w":0.01,"h":0.0193,"f":"#ffffff","l":"#333399","t":"C","s":500,"b":1,"c":"#000000","p":1,"id":"f7"},{"x":0.3879,"y":0.8921,"w":0.01,"h":0.019,"f":"#ffffff","l":"#333399","t":"E","s":500,"b":1,"c":"#000000","p":1,"id":"f8"},{"x":0.3412,"y":0.8914,"w":0.01,"h":0.019,"f":"#ffffff","l":"#333399","t":"D","s":500,"b":1,"c":"#000000","p":1,"id":"f9"},{"x":0.4464,"y":0.1158,"w":0.0142,"h":0.2004,"f":"#c8d2d9","l":"","t":"","id":"f10"},{"x":0.0054,"y":0.2259,"w":0.441,"h":0.0273,"f":"#c8d2d9","l":"","t":"","id":"f11"},{"x":0.0151,"y":0.328,"w":0.081,"h":0.5593,"f":"#edebe8","l":"","t":"","id":"f12"},{"x":0.021,"y":0.8206,"w":0.0678,"h":0.0583,"f":"#333399","l":"#808080","t":"Escareadora","s":400,"b":1,"c":"#ffffff","p":1,"id":"f13"},{"x":0.3035,"y":0.1072,"w":0.1793,"h":0.1915,"f":"#edebe8","l":"","t":"","id":"f14"},{"x":0.267,"y":0.1158,"w":0.0288,"h":0.1111,"f":"#c8d2d9","l":"","t":"","id":"f15"},{"x":0.0151,"y":0.1071,"w":0.2726,"h":0.1915,"f":"#edebe8","l":"#000000","t":"","id":"f16"},{"x":0.0151,"y":0.1071,"w":0.2726,"h":0.1915,"f":"","l":"#ffffff","t":"","id":"f17"},{"x":0.1208,"y":0.8429,"w":0.0614,"h":0.0404,"f":"#333399","l":"#808080","t":"Usinagem Pino Longo","s":400,"b":1,"c":"#ffffff","p":1,"id":"f18"},{"x":0.0357,"y":0.6864,"w":0.045,"h":0.0585,"f":"#ceebfc","l":"#808080","t":"Montagem IBJ","s":400,"b":1,"c":"#000000","p":1,"id":"f19"},{"x":0.4498,"y":0.8126,"w":0.0297,"h":0.0676,"f":"#333399","l":"#808080","t":"","id":"f20"},{"x":0.4456,"y":0.7287,"w":0.0339,"h":0.0676,"f":"#333399","l":"#808080","t":"","id":"f21"},{"x":0.4498,"y":0.6486,"w":0.0297,"h":0.0676,"f":"#333399","l":"#808080","t":"","id":"f22"},{"x":0.4498,"y":0.5684,"w":0.0297,"h":0.0676,"f":"#333399","l":"#808080","t":"","id":"f23"},{"x":0.4057,"y":0.8183,"w":0.0285,"h":0.0597,"f":"#333399","l":"#808080","t":"","id":"f24"},{"x":0.4057,"y":0.7445,"w":0.0285,"h":0.0597,"f":"#333399","l":"#808080","t":"","id":"f25"},{"x":0.4057,"y":0.6544,"w":0.0285,"h":0.0693,"f":"#333399","l":"#808080","t":"","id":"f26"},{"x":0.4057,"y":0.5681,"w":0.0285,"h":0.0693,"f":"#333399","l":"#808080","t":"","id":"f27"},{"x":0.487,"y":0.8914,"w":0.01,"h":0.019,"f":"#ffffff","l":"#333399","t":"F","s":500,"b":1,"c":"#000000","p":1,"id":"f28"},{"x":0.3003,"y":0.7939,"w":0.0434,"h":0.0856,"f":"#333399","l":"#808080","t":"Usinagem Pino Curto","s":300,"b":1,"c":"#ffffff","p":1,"id":"f29"},{"x":0.3969,"y":0.8245,"w":0.0445,"h":0.0359,"f":"","l":"","t":"Usinagem \nCaixa","s":300,"b":1,"c":"#ffffff","p":1,"id":"f30"},{"x":0.3973,"y":0.7502,"w":0.0445,"h":0.0359,"f":"","l":"","t":"Usinagem \nCaixa","s":300,"b":1,"c":"#ffffff","p":1,"id":"f31"},{"x":0.4399,"y":0.8239,"w":0.0474,"h":0.0359,"f":"","l":"","t":"Usinagem Aftermarket","s":300,"b":1,"c":"#ffffff","p":1,"id":"f32"},{"x":0.4383,"y":0.7355,"w":0.0491,"h":0.0449,"f":"","l":"","t":"Usinagem\nCachimbo\nDESATIVADA","s":300,"b":1,"c":"#ffffff","p":1,"id":"f33"},{"x":0.4428,"y":0.6638,"w":0.0443,"h":0.0359,"f":"","l":"","t":"Usinagem \nCachimbo","s":300,"b":1,"c":"#ffffff","p":1,"id":"f34"},{"x":0.4429,"y":0.5795,"w":0.0443,"h":0.0359,"f":"","l":"","t":"Usinagem \nCachimbo","s":300,"b":1,"c":"#ffffff","p":1,"id":"f35"},{"x":0.3983,"y":0.6682,"w":0.0445,"h":0.0359,"f":"","l":"","t":"Usinagem  \nCachimbo","s":300,"b":1,"c":"#ffffff","p":1,"id":"f36"},{"x":0.3977,"y":0.5803,"w":0.0455,"h":0.0359,"f":"","l":"","t":"Usinagem\n Cachimbo","s":300,"b":1,"c":"#ffffff","p":1,"id":"f37"},{"x":0.3054,"y":0.1206,"w":0.1747,"h":0.0787,"f":"#d9d9d9","l":"#808080","t":"Manutenção","s":400,"b":1,"c":"#000000","p":1,"id":"f38"},{"x":0.1503,"y":0.1928,"w":0.0,"h":0.0084,"f":"","l":"","t":"","id":"f39"},{"x":0.0761,"y":0.7302,"w":0.0182,"h":0.0186,"f":"#ffffff","l":"#333399","t":"A030","s":500,"b":1,"c":"#000000","q":1,"id":"f40","e":"f19"},{"x":0.1113,"y":0.8648,"w":0.0182,"h":0.0186,"f":"#ffffff","l":"#333399","t":"B010","s":500,"b":1,"c":"#000000","q":1,"id":"f41","e":"f18"},{"x":0.1214,"y":0.5667,"w":0.0603,"h":0.0628,"f":"#ceebfc","l":"#808080","t":"Montagem IBJ","s":400,"b":1,"c":"#000000","p":1,"id":"f42"},{"x":0.1112,"y":0.6117,"w":0.0182,"h":0.019,"f":"#ffffff","l":"#333399","t":"B060","s":500,"b":1,"c":"#000000","q":1,"id":"f43","e":"f42"},{"x":0.2078,"y":0.7202,"w":0.0182,"h":0.0186,"f":"#ffffff","l":"#333399","t":"C020","s":500,"b":1,"c":"#000000","q":1,"id":"f44","e":"f95"},{"x":0.2682,"y":0.7198,"w":0.0182,"h":0.0186,"f":"#ffffff","l":"#333399","t":"C021","s":500,"b":1,"c":"#000000","q":1,"id":"f45","e":"f95"},{"x":0.3232,"y":0.8642,"w":0.0182,"h":0.0186,"f":"#ffffff","l":"#333399","t":"D010","s":500,"b":1,"c":"#000000","q":1,"id":"f46","e":"f29"},{"x":0.4032,"y":0.8632,"w":0.0182,"h":0.0186,"f":"#ffffff","l":"#333399","t":"F010","s":500,"b":1,"c":"#000000","q":1,"id":"f47","e":"f30"},{"x":0.4029,"y":0.7893,"w":0.0182,"h":0.0186,"f":"#ffffff","l":"#333399","t":"F020","s":500,"b":1,"c":"#000000","q":1,"id":"f48","e":"f31"},{"x":0.403,"y":0.7164,"w":0.0182,"h":0.0186,"f":"#ffffff","l":"#333399","t":"F030","s":500,"b":1,"c":"#000000","q":1,"id":"f49","e":"f36"},{"x":0.4025,"y":0.6277,"w":0.0182,"h":0.019,"f":"#ffffff","l":"#333399","t":"F040","s":500,"b":1,"c":"#000000","q":1,"id":"f50","e":"f37"},{"x":0.4635,"y":0.8667,"w":0.0182,"h":0.019,"f":"#ffffff","l":"#333399","t":"F070","s":500,"b":1,"c":"#000000","q":1,"id":"f51","e":"f32"},{"x":0.4624,"y":0.7812,"w":0.0182,"h":0.019,"f":"#ffffff","l":"#333399","t":"F080","s":500,"b":1,"c":"#000000","q":1,"id":"f52","e":"f33"},{"x":0.4637,"y":0.7001,"w":0.0182,"h":0.019,"f":"#ffffff","l":"#333399","t":"F090","s":500,"b":1,"c":"#000000","q":1,"id":"f53","e":"f34"},{"x":0.4628,"y":0.6204,"w":0.0182,"h":0.0186,"f":"#ffffff","l":"#333399","t":"F100","s":500,"b":1,"c":"#000000","q":1,"id":"f54","e":"f35"},{"x":0.1218,"y":0.3401,"w":0.0602,"h":0.0818,"f":"#ceebfc","l":"#808080","t":"Montagem de OBJ e SBJ","s":400,"b":1,"c":"#000000","p":1,"id":"f55"},{"x":0.1118,"y":0.4054,"w":0.0182,"h":0.0186,"f":"#ffffff","l":"#333399","t":"B080","s":500,"b":1,"c":"#000000","q":1,"id":"f56","e":"f55"},{"x":0.3064,"y":0.2145,"w":0.0551,"h":0.0562,"f":"#ceebfc","l":"#808080","t":"Montagem Final SBJ","s":400,"b":1,"c":"#000000","p":1,"id":"f57"},{"x":0.3649,"y":0.2145,"w":0.0564,"h":0.0573,"f":"#ceebfc","l":"#808080","t":"Pré-Montagem SBJ","s":400,"b":1,"c":"#000000","p":1,"id":"f58"},{"x":0.4017,"y":0.268,"w":0.0182,"h":0.0186,"f":"#ffffff","l":"#333399","t":"F120","s":500,"b":1,"c":"#000000","q":1,"id":"f59","e":"f58"},{"x":0.3419,"y":0.2665,"w":0.0182,"h":0.0186,"f":"#ffffff","l":"#333399","t":"F130","s":500,"b":1,"c":"#000000","q":1,"id":"f60","e":"f57"},{"x":0.425,"y":0.2145,"w":0.0551,"h":0.0573,"f":"#ceebfc","l":"#808080","t":"Montagem de Tirantes","s":400,"b":1,"c":"#000000","p":1,"id":"f61"},{"x":0.4603,"y":0.268,"w":0.0182,"h":0.0186,"f":"#ffffff","l":"#333399","t":"F065","s":500,"b":1,"c":"#000000","q":1,"id":"f62","e":"f61"},{"x":0.0213,"y":0.756,"w":0.0678,"h":0.0583,"f":"#333399","l":"#808080","t":"Usinagem Pino Longo","s":400,"b":1,"c":"#ffffff","p":1,"id":"f63"},{"x":0.0761,"y":0.7985,"w":0.0182,"h":0.019,"f":"#ffffff","l":"#333399","t":"A020","s":500,"b":1,"c":"#000000","q":1,"id":"f64","e":"f63"},{"x":0.0346,"y":0.6291,"w":0.0461,"h":0.0395,"f":"#ceebfc","l":"#808080","t":"Solda de \nTirantes","s":400,"b":1,"c":"#000000","p":1,"id":"f65"},{"x":0.076,"y":0.6616,"w":0.0182,"h":0.019,"f":"#ffffff","l":"#333399","t":"A050","s":500,"b":1,"c":"#000000","q":1,"id":"f66","e":"f65"},{"x":0.0346,"y":0.5692,"w":0.0466,"h":0.0448,"f":"#ceebfc","l":"#808080","t":"Solda de \nTirantes","s":400,"b":1,"c":"#000000","p":1,"id":"f67"},{"x":0.0759,"y":0.6086,"w":0.0182,"h":0.0186,"f":"#ffffff","l":"#333399","t":"A060","s":500,"b":1,"c":"#000000","q":1,"id":"f68","e":"f67"},{"x":0.0446,"y":0.5087,"w":0.0469,"h":0.0448,"f":"#ceebfc","l":"#808080","t":"Solda de \nTirantes","s":400,"b":1,"c":"#000000","p":1,"id":"f69"},{"x":0.0761,"y":0.5482,"w":0.0182,"h":0.0186,"f":"#ffffff","l":"#333399","t":"A065","s":500,"b":1,"c":"#000000","q":1,"id":"f70","e":"f69"},{"x":0.0414,"y":0.4575,"w":0.0496,"h":0.0344,"f":"#ceebfc","l":"#808080","t":"Medição de Torque","s":400,"b":1,"c":"#000000","p":1,"id":"f71"},{"x":0.0763,"y":0.4866,"w":0.0182,"h":0.0186,"f":"#ffffff","l":"#333399","t":"A070","s":500,"b":1,"c":"#000000","q":1,"id":"f72","e":"f71"},{"x":0.0383,"y":0.3961,"w":0.0501,"h":0.0448,"f":"#ceebfc","l":"#808080","t":"Montagem \nTirante","s":400,"b":1,"c":"#000000","p":1,"id":"f73"},{"x":0.0759,"y":0.4355,"w":0.0182,"h":0.0186,"f":"#ffffff","l":"#333399","t":"A080","s":500,"b":1,"c":"#000000","q":1,"id":"f74","e":"f73"},{"x":0.021,"y":0.3334,"w":0.0686,"h":0.0507,"f":"#ceebfc","l":"#808080","t":"Montagem e\nMedição de Torque IBJ","s":400,"b":1,"c":"#000000","p":1,"id":"f75"},{"x":0.0764,"y":0.3728,"w":0.0182,"h":0.0186,"f":"#ffffff","l":"#333399","t":"A090","s":500,"b":1,"c":"#000000","q":1,"id":"f76","e":"f75"},{"x":-0.0008,"y":0.4738,"w":0.0554,"h":0.0381,"f":"#ceebfc","l":"#808080","r":270,"t":"Embalagem de Reposição","s":400,"b":1,"c":"#000000","p":1,"id":"f77"},{"x":0.1213,"y":0.7929,"w":0.0609,"h":0.0404,"f":"#333399","l":"#808080","t":"Usinagem Pino Longo","s":400,"b":1,"c":"#ffffff","p":1,"id":"f78"},{"x":0.1118,"y":0.8147,"w":0.0182,"h":0.0186,"f":"#ffffff","l":"#333399","t":"B020","s":500,"b":1,"c":"#000000","q":1,"id":"f79","e":"f78"},{"x":0.1213,"y":0.7425,"w":0.0609,"h":0.0404,"f":"#333399","l":"#808080","t":"Usinagem Pino Longo","s":400,"b":1,"c":"#ffffff","p":1,"id":"f80"},{"x":0.1118,"y":0.7643,"w":0.0182,"h":0.0186,"f":"#ffffff","l":"#333399","t":"B030","s":500,"b":1,"c":"#000000","q":1,"id":"f81","e":"f80"},{"x":0.1211,"y":0.6933,"w":0.0609,"h":0.0404,"f":"#333399","l":"#808080","t":"Usinagem Pino Longo","s":400,"b":1,"c":"#ffffff","p":1,"id":"f82"},{"x":0.1116,"y":0.7152,"w":0.0182,"h":0.0186,"f":"#ffffff","l":"#333399","t":"B040","s":500,"b":1,"c":"#000000","q":1,"id":"f83","e":"f82"},{"x":0.1211,"y":0.6467,"w":0.0609,"h":0.0404,"f":"#333399","l":"#808080","t":"Usinagem Pino Longo","s":400,"b":1,"c":"#ffffff","p":1,"id":"f84"},{"x":0.1142,"y":0.6641,"w":0.0182,"h":0.0186,"f":"#ffffff","l":"#333399","t":"B050","s":500,"b":1,"c":"#000000","q":1,"id":"f85","e":"f84"},{"x":0.1218,"y":0.5106,"w":0.06,"h":0.0436,"f":"#ceebfc","l":"#808080","t":"Medição de Torque IBJ","s":400,"b":1,"c":"#000000","p":1,"id":"f86"},{"x":0.1216,"y":0.4299,"w":0.0603,"h":0.0628,"f":"#ceebfc","l":"#808080","t":"Montagem IBJ","s":400,"b":1,"c":"#000000","p":1,"id":"f87"},{"x":0.1111,"y":0.4769,"w":0.0182,"h":0.0186,"f":"#ffffff","l":"#333399","t":"B075","s":500,"b":1,"c":"#000000","q":1,"id":"f88","e":"f87"},{"x":0.2182,"y":0.8373,"w":0.0609,"h":0.0404,"f":"#333399","l":"#808080","t":"Usinagem Pino Curto","s":400,"b":1,"c":"#ffffff","p":1,"id":"f89"},{"x":0.2681,"y":0.8642,"w":0.0182,"h":0.0186,"f":"#ffffff","l":"#333399","t":"C010","s":500,"b":1,"c":"#000000","q":1,"id":"f90","e":"f89"},{"x":0.2167,"y":0.3315,"w":0.0602,"h":0.0818,"f":"#ceebfc","l":"#808080","t":"Montagem OBJ","s":400,"b":1,"c":"#000000","p":1,"id":"f91"},{"x":0.268,"y":0.4012,"w":0.0182,"h":0.0186,"f":"#ffffff","l":"#333399","t":"C070","s":500,"b":1,"c":"#000000","q":1,"id":"f92","e":"f91"},{"x":0.215,"y":0.4249,"w":0.0622,"h":0.0818,"f":"#ceebfc","l":"#808080","t":"Pré-Montagem OBJ","s":400,"b":1,"c":"#000000","p":1,"id":"f93"},{"x":0.217,"y":0.5176,"w":0.0602,"h":0.0818,"f":"#ceebfc","l":"#808080","t":"Round Table Montagem de Tirante","s":400,"b":1,"c":"#000000","p":1,"id":"f94"},{"x":0.2166,"y":0.6103,"w":0.0602,"h":0.0818,"f":"#ceebfc","l":"#808080","t":"Round Table Montagem OBJ e SBJ","s":400,"b":1,"c":"#000000","p":1,"id":"f95"},{"x":0.2678,"y":0.6817,"w":0.0182,"h":0.019,"f":"#ffffff","l":"#333399","t":"C075","s":500,"b":1,"c":"#000000","q":1,"id":"f96","e":"f95"},{"x":0.2678,"y":0.5861,"w":0.0182,"h":0.019,"f":"#ffffff","l":"#333399","t":"C080","s":500,"b":1,"c":"#000000","q":1,"id":"f97","e":"f94"},{"x":0.2679,"y":0.4927,"w":0.0182,"h":0.019,"f":"#ffffff","l":"#333399","t":"C060","s":500,"b":1,"c":"#000000","q":1,"id":"f98","e":"f93"},{"x":0.3448,"y":0.7938,"w":0.0439,"h":0.0856,"f":"#333399","l":"#808080","t":"Usinagem Pino Curto","s":300,"b":1,"c":"#ffffff","p":1,"id":"f99"},{"x":0.3468,"y":0.8638,"w":0.0182,"h":0.019,"f":"#ffffff","l":"#333399","t":"E010","s":500,"b":1,"c":"#000000","q":1,"id":"f100","e":"f99"},{"x":0.3005,"y":0.6948,"w":0.0434,"h":0.0856,"f":"#333399","l":"#808080","t":"Usinagem Pino Curto","s":300,"b":1,"c":"#ffffff","p":1,"id":"f101"},{"x":0.3232,"y":0.765,"w":0.0182,"h":0.0186,"f":"#ffffff","l":"#333399","t":"D020","s":500,"b":1,"c":"#000000","q":1,"id":"f102","e":"f101"},{"x":0.3453,"y":0.6963,"w":0.0434,"h":0.0856,"f":"#333399","l":"#808080","t":"Usinagem Pino Curto","s":300,"b":1,"c":"#ffffff","p":1,"id":"f103"},{"x":0.3468,"y":0.7647,"w":0.0182,"h":0.019,"f":"#ffffff","l":"#333399","t":"E020","s":500,"b":1,"c":"#000000","q":1,"id":"f104","e":"f103"},{"x":0.2998,"y":0.6287,"w":0.0429,"h":0.0556,"f":"#333399","l":"#808080","t":"Detecção de Trincas","s":300,"b":1,"c":"#ffffff","p":1,"id":"f105"},{"x":0.2998,"y":0.571,"w":0.0439,"h":0.0411,"f":"#333399","l":"#808080","t":"Laminação Rosca","s":300,"b":1,"c":"#ffffff","p":1,"id":"f106"},{"x":0.3231,"y":0.6058,"w":0.0182,"h":0.019,"f":"#ffffff","l":"#333399","t":"D030","s":500,"b":1,"c":"#000000","q":1,"id":"f107","e":"f106"},{"x":0.3912,"y":0.3745,"w":0.0099,"h":0.3612,"f":"#c8d2d9","l":"","r":270,"t":"","id":"f108"},{"x":0.3003,"y":0.4881,"w":0.0455,"h":0.0442,"f":"#ceebfc","l":"#808080","t":"Pré-Montagem OBJ e SBJ","s":300,"b":1,"c":"#000000","p":1,"id":"f109"},{"x":0.3044,"y":0.5255,"w":0.0182,"h":0.019,"f":"#ffffff","l":"#333399","t":"D050","s":500,"b":1,"c":"#000000","q":1,"id":"f110","e":"f109"},{"x":0.2998,"y":0.4353,"w":0.0447,"h":0.0442,"f":"#ceebfc","l":"#808080","t":"Montagem OBJ e SBJ","s":300,"b":1,"c":"#000000","p":1,"id":"f111"},{"x":0.3003,"y":0.3808,"w":0.0446,"h":0.0442,"f":"#ceebfc","l":"#808080","t":"Pré-Montagem OBJ e SBJ","s":300,"b":1,"c":"#000000","p":1,"id":"f112"},{"x":0.2998,"y":0.3291,"w":0.045,"h":0.0442,"f":"#ceebfc","l":"#808080","t":"Montagem OBJ e SBJ","s":300,"b":1,"c":"#000000","p":1,"id":"f113"},{"x":0.3044,"y":0.4717,"w":0.0182,"h":0.019,"f":"#ffffff","l":"#333399","t":"D060","s":500,"b":1,"c":"#000000","q":1,"id":"f114","e":"f111"},{"x":0.304,"y":0.417,"w":0.0182,"h":0.019,"f":"#ffffff","l":"#333399","t":"D070","s":500,"b":1,"c":"#000000","q":1,"id":"f115","e":"f112"},{"x":0.3467,"y":0.4769,"w":0.042,"h":0.0557,"f":"#ceebfc","l":"#808080","t":"Montagem de Tirante","s":300,"b":1,"c":"#000000","p":1,"id":"f116"},{"x":0.3658,"y":0.5251,"w":0.0182,"h":0.019,"f":"#ffffff","l":"#333399","t":"C050","s":500,"b":1,"c":"#000000","q":1,"id":"f117","e":"f116"},{"x":0.3467,"y":0.4032,"w":0.0425,"h":0.0557,"f":"#ceebfc","l":"#808080","t":"Montagem  OBJ e SBJ","s":300,"b":1,"c":"#000000","p":1,"id":"f118"},{"x":0.3657,"y":0.4514,"w":0.0182,"h":0.019,"f":"#ffffff","l":"#333399","t":"C040","s":500,"b":1,"c":"#000000","q":1,"id":"f119","e":"f118"},{"x":0.3467,"y":0.3294,"w":0.0426,"h":0.0557,"f":"#ceebfc","l":"#808080","t":"Montagem OBJ e SBJ","s":300,"b":1,"c":"#000000","p":1,"id":"f120"},{"x":0.3657,"y":0.3776,"w":0.0182,"h":0.019,"f":"#ffffff","l":"#333399","t":"C030","s":500,"b":1,"c":"#000000","q":1,"id":"f121","e":"f120"},{"x":0.4249,"y":0.4062,"w":0.0545,"h":0.0635,"f":"#333399","l":"#808080","t":"Usinagem \n Pino Curto","s":400,"b":1,"c":"#ffffff","p":1,"id":"f122"},{"x":0.4628,"y":0.4698,"w":0.0182,"h":0.019,"f":"#ffffff","l":"#333399","t":"F110","s":500,"b":1,"c":"#000000","q":1,"id":"f123","e":"f122"},{"x":0.4069,"y":0.3454,"w":0.0464,"h":0.0448,"f":"#ceebfc","l":"#808080","t":"Solda de \nTirantes","s":400,"b":1,"c":"#000000","p":1,"id":"f124"},{"x":0.4031,"y":0.3323,"w":0.0182,"h":0.0186,"f":"#ffffff","l":"#333399","t":"F060","s":500,"b":1,"c":"#000000","q":1,"id":"f125","e":"f124"},{"x":0.1116,"y":0.5325,"w":0.0182,"h":0.0186,"f":"#ffffff","l":"#333399","t":"B070","s":500,"b":1,"c":"#000000","q":1,"id":"f126","e":"f86"},{"x":0.3444,"y":0.571,"w":0.0443,"h":0.0411,"f":"#333399","l":"#808080","t":"Laminação Rosca","s":300,"b":1,"c":"#ffffff","p":1,"id":"f127"},{"x":0.3458,"y":0.628,"w":0.0429,"h":0.0556,"f":"#333399","l":"#808080","t":"Detecção de Trincas","s":300,"b":1,"c":"#ffffff","p":1,"id":"f128"},{"x":0.3463,"y":0.6061,"w":0.0182,"h":0.019,"f":"#ffffff","l":"#333399","t":"E030","s":500,"b":1,"c":"#000000","q":1,"id":"f129","e":"f127"},{"x":0.405,"y":0.4894,"w":0.0499,"h":0.0385,"f":"#333399","l":"#808080","t":"Centro de Usinagem","s":400,"b":1,"c":"#ffffff","p":1,"id":"f130"},{"x":0.4031,"y":0.5236,"w":0.0182,"h":0.0186,"f":"#ffffff","l":"#333399","t":"F100","s":500,"b":1,"c":"#000000","q":1,"id":"f131","e":"f130"},{"x":0.0754,"y":0.8645,"w":0.0182,"h":0.019,"f":"#ffffff","l":"#333399","t":"A010","s":500,"b":1,"c":"#000000","q":1,"id":"f132","e":"f13"},{"x":0.1492,"y":0.1625,"w":0.0751,"h":0.0818,"f":"","l":"","t":"Expedição BU CC","s":400,"b":1,"c":"#000000","p":1,"id":"f133"},{"x":0.304,"y":0.3666,"w":0.0182,"h":0.019,"f":"#ffffff","l":"#333399","t":"D080","s":500,"b":1,"c":"#000000","q":1,"id":"f134","e":"f113"},{"x":0.0181,"y":0.1152,"w":0.0536,"h":0.0557,"f":"","l":"#000000","t":"INSPEÇÃO \nFINAL CC","s":400,"b":1,"c":"#000000","p":1,"id":"f135"},{"x":0.2192,"y":0.1152,"w":0.0179,"h":0.0416,"f":"rgba(237,235,232,0.50)","l":"#93d5f6","k":"seta","t":"","id":"f136"},{"x":0.2027,"y":0.7413,"w":0.0414,"h":0.0866,"f":"#333399","l":"#808080","t":"","id":"f137"},{"x":0.0181,"y":0.178,"w":0.0536,"h":0.0461,"f":"","l":"#000000","t":"ÁREA VERMELHA CC","s":400,"b":1,"c":"#000000","p":1,"id":"f138"},{"x":0.5,"y":0.0786,"w":0.5,"h":0.8437,"f":"#c8d2d9","l":"","t":"","id":"f139"},{"x":0.814,"y":0.1103,"w":0.1665,"h":0.1947,"f":"#edebe8","l":"#ffffff","t":"","id":"f140"},{"x":0.5173,"y":0.1103,"w":0.2773,"h":0.1947,"f":"#edebe8","l":"#ffffff","t":"","id":"f141"},{"x":0.6158,"y":0.3319,"w":0.0812,"h":0.5542,"f":"#edebe8","l":"#ffffff","t":"","id":"f142"},{"x":0.7099,"y":0.3349,"w":0.084,"h":0.5539,"f":"#edebe8","l":"#ffffff","t":"","id":"f143"},{"x":0.5182,"y":0.3323,"w":0.0813,"h":0.5539,"f":"#edebe8","l":"#ffffff","t":"","id":"f144"},{"x":0.814,"y":0.334,"w":0.0813,"h":0.5521,"f":"#edebe8","l":"#ffffff","t":"","id":"f145"},{"x":0.9114,"y":0.3323,"w":0.0686,"h":0.5518,"f":"#edebe8","l":"#ffffff","t":"Estoque de Matéria-prima e Componentes","s":400,"b":1,"c":"#000000","v":1,"p":1,"id":"f146"},{"x":0.6024,"y":0.8938,"w":0.01,"h":0.0192,"f":"#ffffff","l":"#333399","t":"G","s":500,"b":1,"c":"#000000","p":1,"id":"f147"},{"x":0.7002,"y":0.8938,"w":0.01,"h":0.0192,"f":"#ffffff","l":"#333399","t":"H","s":500,"b":1,"c":"#000000","p":1,"id":"f148"},{"x":0.8054,"y":0.8938,"w":0.01,"h":0.0192,"f":"#ffffff","l":"#333399","t":"I","s":500,"b":1,"c":"#000000","p":1,"id":"f149"},{"x":0.9114,"y":0.8938,"w":0.01,"h":0.0192,"f":"#ffffff","l":"#333399","t":"J","s":500,"b":1,"c":"#000000","p":1,"id":"f150"},{"x":0.5367,"y":0.5219,"w":0.0588,"h":0.059,"f":"#19ab70","l":"#acbbc5","t":"Usinagem de Tubos\nTransfermatic","s":400,"b":1,"c":"#000000","p":1,"id":"f151"},{"x":0.5381,"y":0.7252,"w":0.0606,"h":0.0537,"f":"#19ab70","l":"#acbbc5","t":"Usinagem de \nTubos – Promaq","s":400,"b":1,"c":"#000000","p":1,"id":"f152"},{"x":0.5186,"y":0.7872,"w":0.0518,"h":0.0583,"f":"#19ab70","l":"#acbbc5","t":"Redução de \nTubos (HMP)","s":400,"b":1,"c":"#000000","p":1,"id":"f153"},{"x":0.5197,"y":0.8359,"w":0.0183,"h":0.0188,"f":"#ffffff","l":"#333399","t":"G010","s":500,"b":1,"c":"#000000","q":1,"id":"f154","e":"f153"},{"x":0.5794,"y":0.7668,"w":0.0183,"h":0.0188,"f":"#ffffff","l":"#333399","t":"G020","s":500,"b":1,"c":"#000000","q":1,"id":"f155","e":"f152"},{"x":0.5797,"y":0.5748,"w":0.0183,"h":0.0188,"f":"#ffffff","l":"#333399","t":"G030","s":500,"b":1,"c":"#000000","q":1,"id":"f156","e":"f151"},{"x":0.5575,"y":0.8499,"w":0.041,"h":0.0339,"f":"#19ab70","l":"#acbbc5","t":"Usinagem de \nTubos","s":400,"b":1,"c":"#000000","p":1,"id":"f157"},{"x":0.5878,"y":0.8697,"w":0.0183,"h":0.0188,"f":"#ffffff","l":"#333399","t":"G015","s":500,"b":1,"c":"#000000","q":1,"id":"f158","e":"f157"},{"x":0.5381,"y":0.605,"w":0.0402,"h":0.0441,"f":"#19ab70","l":"#acbbc5","t":"Usinagem de \nTubos","s":400,"b":1,"c":"#000000","p":1,"id":"f159"},{"x":0.5696,"y":0.6422,"w":0.0183,"h":0.0188,"f":"#ffffff","l":"#333399","t":"G040","s":500,"b":1,"c":"#000000","q":1,"id":"f160","e":"f159"},{"x":0.5229,"y":0.4095,"w":0.0743,"h":0.0499,"f":"#a3fbb2","l":"#acbbc5","t":"Montagem de \nTerminais","s":400,"b":1,"c":"#000000","p":1,"id":"f161"},{"x":0.5191,"y":0.3375,"w":0.0378,"h":0.0597,"f":"#a3fbb2","l":"#acbbc5","t":"Montagem de \nTerminais","s":400,"b":1,"c":"#000000","p":1,"id":"f162"},{"x":0.5577,"y":0.3347,"w":0.0402,"h":0.0436,"f":"#a3fbb2","l":"#acbbc5","t":"Mesa de \nRosqueamento","s":400,"b":1,"c":"#000000","p":1,"id":"f163"},{"x":0.58,"y":0.4442,"w":0.0183,"h":0.0188,"f":"#ffffff","l":"#333399","t":"G060","s":500,"b":1,"c":"#000000","q":1,"id":"f164","e":"f161"},{"x":0.5389,"y":0.386,"w":0.0183,"h":0.0188,"f":"#ffffff","l":"#333399","t":"G050","s":500,"b":1,"c":"#000000","q":1,"id":"f165","e":"f162"},{"x":0.5742,"y":0.3658,"w":0.0183,"h":0.0188,"f":"#ffffff","l":"#333399","t":"H090","s":500,"b":1,"c":"#000000","q":1,"id":"f166","e":"f163"},{"x":0.5372,"y":0.6758,"w":0.06,"h":0.04,"f":"","l":"#000000","d":1,"t":"TUBOS","s":400,"b":0,"c":"#000000","p":1,"id":"f167"},{"x":0.5202,"y":0.4687,"w":0.0773,"h":0.0369,"f":"","l":"#000000","d":1,"t":"CACHIMBOS","s":400,"b":0,"c":"#000000","p":1,"id":"f168"},{"x":0.5196,"y":0.1173,"w":0.2729,"h":0.1811,"f":"#a3fbb2","l":"#acbbc5","t":"Pintura","s":400,"b":1,"c":"#000000","p":1,"id":"f169"},{"x":0.7742,"y":0.281,"w":0.0183,"h":0.0188,"f":"#ffffff","l":"#333399","t":"I130","s":500,"b":1,"c":"#000000","q":1,"id":"f170","e":"f169"},{"x":0.6448,"y":0.8143,"w":0.0263,"h":0.0572,"f":"#19ab70","l":"#acbbc5","t":"Usinagem\nde Pino","s":400,"b":1,"c":"#000000","p":1,"id":"f171"},{"x":0.6161,"y":0.8132,"w":0.0263,"h":0.0593,"f":"#19ab70","l":"#acbbc5","t":"Usinagem\nde Pino","s":400,"b":1,"c":"#000000","p":1,"id":"f172"},{"x":0.6164,"y":0.6638,"w":0.0375,"h":0.0824,"f":"#19ab70","l":"#acbbc5","t":"Têmpera e \nRevenimento","s":400,"b":1,"c":"#000000","p":1,"id":"f173"},{"x":0.6576,"y":0.6645,"w":0.0383,"h":0.0824,"f":"#19ab70","l":"#acbbc5","t":"Têmpera e \nRevenimento","s":400,"b":1,"c":"#000000","p":1,"id":"f174"},{"x":0.6237,"y":0.8654,"w":0.0183,"h":0.0188,"f":"#ffffff","l":"#333399","t":"H010","s":500,"b":1,"c":"#000000","q":1,"id":"f175","e":"f172"},{"x":0.6519,"y":0.8652,"w":0.0183,"h":0.0188,"f":"#ffffff","l":"#333399","t":"H011","s":500,"b":1,"c":"#000000","q":1,"id":"f176","e":"f171"},{"x":0.6364,"y":0.7416,"w":0.0183,"h":0.0192,"f":"#ffffff","l":"#333399","t":"H020","s":500,"b":1,"c":"#000000","q":1,"id":"f177","e":"f173"},{"x":0.6753,"y":0.7416,"w":0.0183,"h":0.0192,"f":"#ffffff","l":"#333399","t":"H030","s":500,"b":1,"c":"#000000","q":1,"id":"f178","e":"f174"},{"x":0.619,"y":0.6188,"w":0.0721,"h":0.0367,"f":"","l":"#000000","d":1,"t":"PINOS","s":400,"b":0,"c":"#000000","p":1,"id":"f179"},{"x":0.6621,"y":0.4569,"w":0.0315,"h":0.0499,"f":"#a3fbb2","l":"#acbbc5","t":"Dobra","s":400,"b":1,"c":"#000000","p":1,"id":"f180"},{"x":0.6594,"y":0.3982,"w":0.0281,"h":0.0471,"f":"#a3fbb2","l":"#acbbc5","t":"Montagem \nFinal","s":400,"b":1,"c":"#000000","p":1,"id":"f181"},{"x":0.618,"y":0.5186,"w":0.0283,"h":0.0565,"f":"#a3fbb2","l":"#acbbc5","t":"Cravação","s":400,"b":1,"c":"#000000","p":1,"id":"f182"},{"x":0.6529,"y":0.5279,"w":0.0413,"h":0.0493,"f":"#a3fbb2","l":"#acbbc5","t":"Pré-montagem \nde Terminais","s":400,"b":1,"c":"#000000","p":1,"id":"f183"},{"x":0.6531,"y":0.3394,"w":0.0414,"h":0.0466,"f":"#a3fbb2","l":"#acbbc5","t":"Mesa de \nRosqueamento","s":400,"b":1,"c":"#000000","p":1,"id":"f184"},{"x":0.6316,"y":0.557,"w":0.0183,"h":0.0188,"f":"#ffffff","l":"#333399","t":"H040","s":500,"b":1,"c":"#000000","q":1,"id":"f185","e":"f182"},{"x":0.6778,"y":0.5689,"w":0.0183,"h":0.0192,"f":"#ffffff","l":"#333399","t":"H070","s":500,"b":1,"c":"#000000","q":1,"id":"f186","e":"f183"},{"x":0.6761,"y":0.4925,"w":0.0183,"h":0.0188,"f":"#ffffff","l":"#333399","t":"H050","s":500,"b":1,"c":"#000000","q":1,"id":"f187","e":"f180"},{"x":0.6723,"y":0.4377,"w":0.0183,"h":0.0136,"f":"#ffffff","l":"#333399","t":"H060","s":500,"b":1,"c":"#000000","q":1,"id":"f188","e":"f181"},{"x":0.67,"y":0.3735,"w":0.0183,"h":0.0188,"f":"#ffffff","l":"#333399","t":"H100","s":500,"b":1,"c":"#000000","q":1,"id":"f189","e":"f184"},{"x":0.6184,"y":0.349,"w":0.0315,"h":0.1309,"f":"#a3fbb2","l":"#acbbc5","t":"Dobra CNC","s":400,"b":1,"c":"#000000","p":1,"id":"f190"},{"x":0.6385,"y":0.4628,"w":0.0183,"h":0.0206,"f":"#ffffff","l":"#333399","t":"H110","s":500,"b":1,"c":"#000000","q":1,"id":"f191","e":"f190"},{"x":0.7107,"y":0.4232,"w":0.0359,"h":0.0783,"f":"#a3fbb2","l":"#acbbc5","t":"Montagem de \nComponentes de \nSuspensão","s":300,"b":1,"c":"#000000","p":1,"id":"f192"},{"x":0.7203,"y":0.5093,"w":0.0267,"h":0.0364,"f":"#a3fbb2","l":"#acbbc5","t":"Cravação","s":400,"b":1,"c":"#000000","p":1,"id":"f193"},{"x":0.7152,"y":0.7735,"w":0.0384,"h":0.1009,"f":"#19ab70","l":"#acbbc5","t":"Usinagem de \nComponentes","s":400,"b":1,"c":"#000000","p":1,"id":"f194"},{"x":0.758,"y":0.7702,"w":0.0344,"h":0.1009,"f":"#19ab70","l":"#acbbc5","t":"Usinagem de \nCachimbo","s":400,"b":1,"c":"#000000","p":1,"id":"f195"},{"x":0.7143,"y":0.5862,"w":0.0352,"h":0.1183,"f":"#19ab70","l":"#acbbc5","t":"Acabamento \nde Pino","s":400,"b":1,"c":"#000000","p":1,"id":"f196"},{"x":0.7521,"y":0.6634,"w":0.0377,"h":0.0639,"f":"#19ab70","l":"#acbbc5","t":"Usinagem de \nCachimbo","s":400,"b":1,"c":"#000000","p":1,"id":"f197"},{"x":0.7109,"y":0.3453,"w":0.0367,"h":0.0688,"f":"#a3fbb2","l":"#acbbc5","t":"Montagem de \nComponentes de \nSuspensão","s":300,"b":1,"c":"#000000","p":1,"id":"f198"},{"x":0.7555,"y":0.3767,"w":0.0377,"h":0.0523,"f":"#a3fbb2","l":"#acbbc5","t":"Montagem de \nTerminal Axial","s":400,"b":1,"c":"#000000","p":1,"id":"f199"},{"x":0.8599,"y":0.506,"w":0.0346,"h":0.0492,"f":"#19ab70","l":"#acbbc5","t":"Laminadora\nde Rosca (A)","s":400,"b":1,"c":"#000000","p":1,"id":"f200"},{"x":0.7158,"y":0.8548,"w":0.0183,"h":0.0192,"f":"#ffffff","l":"#333399","t":"I010","s":500,"b":1,"c":"#000000","q":1,"id":"f201","e":"f194"},{"x":0.7142,"y":0.6911,"w":0.0183,"h":0.0192,"f":"#ffffff","l":"#333399","t":"I020","s":500,"b":1,"c":"#000000","q":1,"id":"f202","e":"f196"},{"x":0.7719,"y":0.8595,"w":0.0183,"h":0.0188,"f":"#ffffff","l":"#333399","t":"I060","s":500,"b":1,"c":"#000000","q":1,"id":"f203","e":"f195"},{"x":0.772,"y":0.7141,"w":0.0183,"h":0.0192,"f":"#ffffff","l":"#333399","t":"I070","s":500,"b":1,"c":"#000000","q":1,"id":"f204","e":"f197"},{"x":0.7302,"y":0.5404,"w":0.0183,"h":0.0192,"f":"#ffffff","l":"#333399","t":"I030","s":500,"b":1,"c":"#000000","q":1,"id":"f205","e":"f193"},{"x":0.7337,"y":0.4841,"w":0.0183,"h":0.0188,"f":"#ffffff","l":"#333399","t":"I040","s":500,"b":1,"c":"#000000","q":1,"id":"f206","e":"f192"},{"x":0.7747,"y":0.4123,"w":0.0183,"h":0.0188,"f":"#ffffff","l":"#333399","t":"I090","s":500,"b":1,"c":"#000000","q":1,"id":"f207","e":"f199"},{"x":0.7354,"y":0.4008,"w":0.0183,"h":0.0192,"f":"#ffffff","l":"#333399","t":"I050","s":500,"b":1,"c":"#000000","q":1,"id":"f208","e":"f198"},{"x":0.7482,"y":0.4395,"w":0.0456,"h":0.0415,"f":"","l":"#000000","d":1,"t":"CACHIMBOS","s":300,"b":0,"c":"#000000","p":1,"id":"f209"},{"x":0.749,"y":0.3432,"w":0.0453,"h":0.0199,"f":"","l":"#000000","d":1,"t":"CACHIMBOS","s":300,"b":0,"c":"#000000","p":1,"id":"f210"},{"x":0.8235,"y":0.831,"w":0.065,"h":0.0475,"f":"#19ab70","l":"#acbbc5","t":"Centro de \nUsinagem – Heller","s":400,"b":1,"c":"#000000","p":1,"id":"f211"},{"x":0.8245,"y":0.4272,"w":0.065,"h":0.0694,"f":"#19ab70","l":"#acbbc5","t":"Usinagem de Cachimbo","s":400,"b":1,"c":"#000000","p":1,"id":"f212"},{"x":0.8235,"y":0.7228,"w":0.065,"h":0.0475,"f":"#19ab70","l":"#acbbc5","t":"Usinagem de Pino \nEmborrachado","s":400,"b":1,"c":"#000000","p":1,"id":"f213"},{"x":0.8229,"y":0.667,"w":0.0656,"h":0.0475,"f":"#19ab70","l":"#acbbc5","t":"Usinagem de pino \nEmborrachado","s":400,"b":1,"c":"#000000","p":1,"id":"f214"},{"x":0.8235,"y":0.5909,"w":0.0672,"h":0.0694,"f":"#19ab70","l":"#acbbc5","t":"Usinagem de Cachimbo","s":400,"b":1,"c":"#000000","p":1,"id":"f215"},{"x":0.8969,"y":0.1152,"w":0.0444,"h":0.0458,"f":"","l":"#000000","t":"","id":"f216"},{"x":0.8235,"y":0.7765,"w":0.065,"h":0.0475,"f":"#19ab70","l":"#acbbc5","t":"Centro de \nUsinagem – Heller","s":400,"b":1,"c":"#000000","p":1,"id":"f217"},{"x":0.8414,"y":0.3352,"w":0.0519,"h":0.0407,"f":"","l":"#000000","t":"ÁREA VERMELHA TR","s":400,"b":1,"c":"#000000","p":1,"id":"f218"},{"x":0.8745,"y":0.8607,"w":0.0183,"h":0.0192,"f":"#ffffff","l":"#333399","t":"J010","s":500,"b":1,"c":"#000000","q":1,"id":"f219","e":"f211"},{"x":0.8758,"y":0.8071,"w":0.0183,"h":0.0192,"f":"#ffffff","l":"#333399","t":"J020","s":500,"b":1,"c":"#000000","q":1,"id":"f220","e":"f217"},{"x":0.8766,"y":0.7529,"w":0.0183,"h":0.0192,"f":"#ffffff","l":"#333399","t":"J030","s":500,"b":1,"c":"#000000","q":1,"id":"f221","e":"f213"},{"x":0.8759,"y":0.6986,"w":0.0183,"h":0.0192,"f":"#ffffff","l":"#333399","t":"J040","s":500,"b":1,"c":"#000000","q":1,"id":"f222","e":"f214"},{"x":0.8743,"y":0.643,"w":0.0183,"h":0.0192,"f":"#ffffff","l":"#333399","t":"J050","s":500,"b":1,"c":"#000000","q":1,"id":"f223","e":"f215"},{"x":0.8736,"y":0.4811,"w":0.0183,"h":0.0192,"f":"#ffffff","l":"#333399","t":"J060","s":500,"b":1,"c":"#000000","q":1,"id":"f224","e":"f212"},{"x":0.8154,"y":0.3801,"w":0.0451,"h":0.0422,"f":"","l":"#000000","d":1,"t":"Peças Aguardando Pintura","s":300,"b":0,"c":"#000000","p":1,"id":"f225"},{"x":0.7543,"y":0.1403,"w":0.0141,"h":0.0478,"f":"rgba(237,235,232,0.50)","l":"#93d5f6","r":90,"k":"seta","t":"","id":"f226"},{"x":0.9508,"y":0.1014,"w":0.0202,"h":0.067,"f":"rgba(200,200,210,0.65)","l":"#000000","r":90,"t":"Emissão de \nNotas Fiscais","s":400,"b":1,"c":"#000000","v":1,"p":1,"id":"f227"},{"x":0.8203,"y":0.5343,"w":0.0368,"h":0.0492,"f":"#19ab70","l":"#acbbc5","t":"Laminadora\nde Rosca (B)","s":400,"b":1,"c":"#000000","p":1,"id":"f228"},{"x":0.8739,"y":0.5492,"w":0.0183,"h":0.0192,"f":"#ffffff","l":"#333399","t":"J055","s":500,"b":1,"c":"#000000","q":1,"id":"f229","e":"f200"},{"x":0.6732,"y":0.8143,"w":0.0232,"h":0.0572,"f":"#19ab70","l":"#acbbc5","t":"Usinagem\nde Pino","s":400,"b":1,"c":"#000000","p":1,"id":"f230"},{"x":0.6779,"y":0.8668,"w":0.0183,"h":0.0188,"f":"#ffffff","l":"#333399","t":"H013","s":500,"b":1,"c":"#000000","q":1,"id":"f231","e":"f230"},{"x":0.6464,"y":0.7681,"w":0.0275,"h":0.0364,"f":"#19ab70","l":"#acbbc5","t":"Furo de\nCupilha","s":400,"b":1,"c":"#000000","p":1,"id":"f232"},{"x":0.6719,"y":0.7848,"w":0.0183,"h":0.0188,"f":"#ffffff","l":"#333399","t":"H012","s":500,"b":1,"c":"#000000","q":1,"id":"f233","e":"f232"},{"x":0.6398,"y":0.5842,"w":0.03,"h":0.0271,"f":"#a3fbb2","l":"#acbbc5","t":"Montagem\nCapas","s":400,"b":1,"c":"#000000","p":1,"id":"f234"},{"x":0.7534,"y":0.5813,"w":0.0361,"h":0.0639,"f":"#19ab70","l":"#acbbc5","t":"Usinagem \nde Cachimbo","s":400,"b":1,"c":"#000000","p":1,"id":"f235"},{"x":0.7723,"y":0.6309,"w":0.0183,"h":0.0188,"f":"#ffffff","l":"#333399","t":"I080","s":500,"b":1,"c":"#000000","q":1,"id":"f236","e":"f235"},{"x":0.7526,"y":0.5004,"w":0.0398,"h":0.0639,"f":"#19ab70","l":"#acbbc5","t":"Usinagem\nde Pino\nEmborrachado","s":400,"b":1,"c":"#000000","p":1,"id":"f237"},{"x":0.7726,"y":0.5554,"w":0.0183,"h":0.0188,"f":"#ffffff","l":"#333399","t":"I085","s":500,"b":1,"c":"#000000","q":1,"id":"f238","e":"f237"},{"x":0.7159,"y":0.7414,"w":0.0655,"h":0.0252,"f":"#19ab70","l":"#acbbc5","t":"Área Preset.","s":400,"b":1,"c":"#000000","p":1,"id":"f239"},{"x":0.8464,"y":0.1152,"w":0.0476,"h":0.0565,"f":"#19ab70","l":"#acbbc5","t":"Inspeção\nEmbalagem OES","s":400,"b":1,"c":"#000000","p":1,"id":"f240"},{"x":0.8774,"y":0.1613,"w":0.0183,"h":0.0192,"f":"#ffffff","l":"#333399","t":"I140","s":500,"b":1,"c":"#000000","q":1,"id":"f241","e":"f240"},{"x":0.8711,"y":0.1965,"w":0.065,"h":0.0694,"f":"","l":"","t":"Expedição BU TR","s":400,"b":1,"c":"#000000","p":1,"id":"f242"},{"x":0.9171,"y":0.8304,"w":0.0578,"h":0.0389,"f":"","l":"#000000","t":"Recebimento","s":400,"b":1,"c":"#000000","p":1,"id":"f243"},{"x":0.1995,"y":0.768,"w":0.0479,"h":0.0334,"f":"","l":"","t":"Usinagem pino curto","s":400,"b":1,"c":"#ffffff","p":1,"id":"f244"},{"x":0.2474,"y":0.741,"w":0.0414,"h":0.0866,"f":"#333399","l":"#808080","t":"","id":"f245"},{"x":0.2441,"y":0.7676,"w":0.0479,"h":0.0334,"f":"","l":"","t":"Usinagem pino curto","s":400,"b":1,"c":"#ffffff","p":1,"id":"f246"},{"x":0.1276,"y":0.1152,"w":0.0179,"h":0.0416,"f":"rgba(237,235,232,0.50)","l":"#93d5f6","k":"seta","t":"","id":"f247"},{"x":0.9487,"y":0.1802,"w":0.0179,"h":0.0416,"f":"rgba(237,235,232,0.50)","l":"#93d5f6","r":90,"k":"seta","t":"","id":"f248"},{"x":0.9487,"y":0.2438,"w":0.0179,"h":0.0416,"f":"rgba(237,235,232,0.50)","l":"#93d5f6","r":90,"k":"seta","t":"","id":"f249"},{"x":0.9542,"y":0.4552,"w":0.0179,"h":0.0416,"f":"rgba(237,235,232,0.50)","l":"#93d5f6","r":270,"k":"seta","t":"","id":"f250"},{"x":0.9542,"y":0.7202,"w":0.0179,"h":0.0416,"f":"rgba(237,235,232,0.50)","l":"#93d5f6","r":270,"k":"seta","t":"","id":"f251"},{"x":0.7534,"y":0.229,"w":0.0155,"h":0.0437,"f":"rgba(237,235,232,0.50)","l":"#93d5f6","r":90,"k":"seta","t":"","id":"f252"},{"x":0.8929,"y":0.1139,"w":0.0531,"h":0.0458,"f":"","l":"","t":"INSPEÇÃO FINAL \nTR","s":400,"b":1,"c":"#000000","p":1,"id":"f253"}];   // layout original: x,y,w,h em fração do slide; q = etiqueta de código; e = área dona da etiqueta
+const HIST  = [{"status":"@0A@","resp":"Carmelo Guimarães de Sá","sala":"F020","equip":"Mori-Seiki CL2000BT","desc":"[PBC-Online]-Analise de vazamentos","ini":"2026-11-10","fim":"2026-11-13","nota":"","ordem":"321002277068","tipo":"PM02"},{"status":"@09@","resp":"Carmelo Guimarães de Sá","sala":"I010","equip":"","desc":"[PBC-Offline]-Análise de Vazamentos.","ini":"2026-11-11","fim":"2026-11-12","nota":"5579455","ordem":"321002275308","tipo":"PM02"},{"status":"@09@","resp":"Carmelo Guimarães de Sá","sala":"J020","equip":"Heller MC-16","desc":"[PBC-Offline]-Troca de Mangueira de Refr","ini":"2026-11-13","fim":"2026-11-13","nota":"5472694","ordem":"321002275312","tipo":"PM02"},{"status":"@08@","resp":"Carmelo Guimarães de Sá","sala":"F110","equip":"Torno Horizontal de Esfera","desc":"[PBC-Offline]-Troca mangueira do rolete","ini":"2026-01-23","fim":"2026-01-28","nota":"","ordem":"321002127715","tipo":"PM02"},{"status":"@08@","resp":"Carmelo Guimarães de Sá","sala":"H110","equip":"Dobradora de Tubos Bending Machine","desc":"[PBC-Offline]-Troca mangueira hidráulica","ini":"2026-03-03","fim":"2026-03-06","nota":"","ordem":"321002150717","tipo":"PM02"},{"status":"@08@","resp":"Luan Vitor","sala":"I070","equip":"","desc":"[CP-Offline]-Análise de vazamento de óle","ini":"2026-10-09","fim":"2026-10-09","nota":"5579430","ordem":"321002260855","tipo":"PM02"},{"status":"@08@","resp":"Carmelo Guimarães de Sá","sala":"A020","equip":"","desc":"[PBC-Offline]-Analise de Vazamentos","ini":"2026-10-15","fim":"2026-10-23","nota":"","ordem":"321002263765","tipo":"PM02"},{"status":"@08@","resp":"Carmelo Guimarães de Sá","sala":"H013","equip":"","desc":"[CP-Offline] Análise de vazamento hidráu","ini":"2026-10-27","fim":"2026-10-27","nota":"5579456","ordem":"321002268145","tipo":"PM02"},{"status":"@08@","resp":"Carmelo Guimarães de Sá","sala":"H011","equip":"Torno CNC Index G-200","desc":"[PBC-Offline]-Análise de vazamentos.","ini":"2026-11-05","fim":"2026-11-05","nota":"5634276","ordem":"321002271083","tipo":"PM02"},{"status":"@08@","resp":"Carmelo Guimarães de Sá","sala":"H011","equip":"Torno CNC Index G-200","desc":"[PBC-Offline]-Análise de Vazamentos 2","ini":"2026-11-06","fim":"2026-11-06","nota":"5634275","ordem":"321002271084","tipo":"PM02"}];       // ordens SAP embutidas (vazamento / troca de mangueira)
+const CHAVE = 'mapaVazamentosSRC2.v1';
+const CT = 0.07, CB = 0.08;   // margens brancas do slide cortadas (topo, base)
+let VAZIO = '', ROT_NOVO = '＋ Novo ponto';   // definidos no login, conforme o perfil
+const VAZAMENTO = /vazament|mangueira/i;
+const COR = /^(#[0-9a-f]{3,8}|rgba?\([\d.,\s%]+\))$/i;
+const $ = s => document.querySelector(s);
+const mapa = $('#mapa'), palco = $('#palco'), elFormas = $('#formas'), det = $('#det'), dlg = $('#dlg'), frm = $('#frm'), menu = $('#menu'), dica = $('#dica');
+const fQ = $('#fQ'), fO = $('#fO'), fDe = $('#fDe'), fAte = $('#fAte');
+let sel = null, adicionando = false, movendo = null, editando = null, pos = null;
+
+function ler(sufixo, padrao) { try { const v = JSON.parse(localStorage.getItem(CHAVE + sufixo)); return Array.isArray(v) ? v : padrao; } catch (e) { return padrao; } }
+let novos = ler('', []), ocultos = ler('.ocultos', []), sapExtra = ler('.sap', []), sanadas = ler('.sanadas', []);
+let formas = ler('.layout', null) || structuredClone(FORMAS0);
+function gravar(sufixo, valor) {
+  try { valor === null ? localStorage.removeItem(CHAVE + sufixo) : localStorage.setItem(CHAVE + sufixo, JSON.stringify(valor)); }
+  catch (e) { alert('Não foi possível salvar neste navegador. Use "Exportar backup" para não perder os dados.'); }
+}
+function salvar() { gravar('', novos); gravar('.ocultos', ocultos); gravar('.sanadas', sanadas); }
+function salvarLayout() { cacheSalas = null; gravar('.layout', formas); }
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dataBR = iso => iso ? iso.split('-').reverse().join('/') : '';
+const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const STATUS_SAP = { '@08@':['Verde','#2b8a3e'], '@09@':['Amarelo','#e0a800'], '@0A@':['Vermelho','#c92a2a'] };
+const hist = () => [...HIST, ...sapExtra].filter(h => !ocultos.includes(h.sala));
+let sessao = null;   // { u: 'PCM.SILVA', papel: 'pcm' | 'pro' }
+const admin = () => sessao?.papel === 'pcm';
+const podeEditar = n => admin() || (!!n.autor && n.autor === sessao?.u);   // PRO só mexe no que ele mesmo sinalizou
+
+/* ---------- tema ---------- */
+function tema(escuro) {
+  document.documentElement.dataset.tema = escuro ? 'escuro' : 'claro';
+  $('#btnTema').textContent = escuro ? '☀' : '☾';
+}
+tema((() => { try { const t = localStorage.getItem(CHAVE + '.tema'); return t ? t === 'escuro' : matchMedia('(prefers-color-scheme: dark)').matches; } catch (e) { return false; } })());
+$('#btnTema').onclick = () => { const e = document.documentElement.dataset.tema !== 'escuro'; tema(e); try { localStorage.setItem(CHAVE + '.tema', e ? 'escuro' : 'claro'); } catch (x) {} };
+
+/* ---------- layout: áreas editáveis ---------- */
+let cacheSalas = null, editA = null, arrA = null;
+function salas() {   // código -> [x, y] (centro da etiqueta), em fração do slide
+  if (!cacheSalas) { cacheSalas = {}; for (const f of formas) if (f.q && f.t) cacheSalas[f.t] ??= [f.x + f.w / 2, f.y + f.h / 2]; }
+  return cacheSalas;
+}
+const etiquetaDe = a => formas.find(f => f.q && f.e === a.id);
+const areaDe = f => (f.q && formas.find(a => a.id === f.e)) || f;
+function desenharFormas() {
+  elFormas.textContent = '';
+  for (const f of formas) {
+    const d = document.createElement('div');
+    d.className = 'forma' + (f.p ? ' pad' : '') + (f.v ? ' vert' : '') + (editA === f ? ' editando' : '');
+    d.dataset.id = f.id;
+    Object.assign(d.style, { left: f.x * 100 + '%', top: f.y * 100 + '%', width: f.w * 100 + '%', height: f.h * 100 + '%' });
+    if (f.r) d.style.transform = 'rotate(' + f.r + 'deg)';
+    if (f.k === 'seta') {
+      const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'polygon');
+      svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('preserveAspectRatio', 'none');
+      p.setAttribute('points', '50,0 100,50 75,50 75,100 25,100 25,50 0,50');
+      p.setAttribute('fill', f.f || 'none'); p.setAttribute('stroke', f.l || 'none'); p.setAttribute('stroke-width', '2'); p.setAttribute('vector-effect', 'non-scaling-stroke');
+      svg.appendChild(p); d.appendChild(svg);
+    } else {
+      if (f.f) d.style.background = f.f;
+      if (f.l) { d.style.borderColor = f.l; if (f.d) d.style.borderStyle = 'dashed'; }
+    }
+    if (f.t) {
+      const s = document.createElement('span'); s.textContent = f.t; d.appendChild(s);
+      d.style.color = f.c || '#000'; d.style.fontSize = (f.s || 400) / 720 + 'cqw'; if (f.b) d.style.fontWeight = '700';
+    }
+    if (editA === f) { const a = document.createElement('div'); a.className = 'alca'; d.appendChild(a); }
+    elFormas.appendChild(d);
+  }
+}
+const hex6 = (v, padrao) => /^#[0-9a-f]{6}$/i.test(v || '') ? v : padrao;
+const frmArea = $('#frmArea'), dlgArea = $('#dlgArea');
+let areaAtual = null;
+function abrirArea(a) {
+  if (!admin()) return;
+  areaAtual = a;
+  const rot = a.q ? a : etiquetaDe(a), el = frmArea.elements, cod = rot?.t || '';
+  el.nome.value = a.q ? '' : a.t || ''; el.nome.disabled = !!a.q;
+  el.cod.value = cod; el.tam.value = (a.s || 400) / 100;
+  el.fundo.value = hex6(a.f, '#ffffff'); el.texto.value = hex6(a.c, '#000000'); el.borda.value = hex6(a.l, '#808080');
+  el.semFundo.checked = !a.f;
+  const n = cod ? hist().filter(h => h.sala === cod).length + novos.filter(p => p.sala === cod).length : 0;
+  $('#areaOcorr').textContent = cod ? n + ' ocorrência(s) registradas na sala ' + cod : 'Área sem código de sala.';
+  $('#areaVer').hidden = !n;
+  dlgArea.showModal();
+}
+frmArea.addEventListener('submit', () => {
+  const a = areaAtual, el = frmArea.elements, cod = el.cod.value.trim().toUpperCase();
+  if (!a.q) a.t = el.nome.value.trim();
+  a.f = el.semFundo.checked ? '' : el.fundo.value; a.c = el.texto.value; a.l = el.borda.value;
+  a.s = Math.round(Math.min(24, Math.max(2, +el.tam.value || 4)) * 100);
+  if (a.t && a.b === undefined) a.b = 1;
+  let rot = a.q ? a : etiquetaDe(a);
+  if (rot && cod) rot.t = cod;
+  else if (rot && !a.q) formas = formas.filter(f => f !== rot);
+  else if (!rot && cod) formas.push({ id: 'e' + novoId(), q: 1, e: a.id, t: cod, x: a.x + a.w - .014, y: a.y + a.h - .012, w: .0182, h: .019, f: '#ffffff', l: '#333399', c: '#000000', s: 500, b: 1 });
+  salvarLayout(); desenharFormas(); desenhar();
+});
+function fecharArea(f) { dlgArea.close(); f(areaAtual); }
+$('#areaVer').onclick = () => fecharArea(a => filtrar({ q: (a.q ? a : etiquetaDe(a)).t }));
+$('#areaMover').onclick = () => fecharArea(a => {
+  editA = a; modoAdicionar(false); desenharFormas();
+  avisar('Arraste a área para mover. Arraste a bolinha do canto para redimensionar. (Esc conclui)', concluirEdicao);
+});
+$('#areaDup').onclick = () => fecharArea(a => {
+  const c = { ...a, id: 'a' + novoId(), x: a.x + .012, y: a.y + .02 }; delete c.e;
+  formas.push(c); salvarLayout(); desenharFormas(); abrirArea(c);
+});
+$('#areaFrente').onclick = () => fecharArea(a => {
+  const junto = formas.filter(f => f === a || f.e === a.id);
+  formas = [...formas.filter(f => !junto.includes(f)), ...junto]; salvarLayout(); desenharFormas();
+});
+$('#areaPonto').onclick = () => fecharArea(a => { pos = { x: a.x + a.w / 2, y: a.y + a.h / 2 }; abrirForm(null); });
+$('#areaExcluir').onclick = () => {
+  if (!confirm('Excluir esta área do mapa? Para voltar, só restaurando o layout original.')) return;
+  fecharArea(a => { formas = formas.filter(f => f !== a && f.e !== a.id); salvarLayout(); desenharFormas(); desenhar(); });
+};
+function concluirEdicao() { if (!editA) return; editA = null; $('#aviso').hidden = true; desenharFormas(); }
+elFormas.addEventListener('pointerdown', e => {
+  if (!editA || e.button !== 0 || e.target.closest('.forma')?.dataset.id !== editA.id) return;
+  e.stopPropagation(); e.preventDefault();   // não deixa virar arrasto do mapa
+  arrA = { red: e.target.classList.contains('alca'), x: e.clientX, y: e.clientY, o: { ...editA }, liga: formas.filter(f => f.e === editA.id).map(f => ({ f, x: f.x, y: f.y })) };
+});
+window.addEventListener('pointermove', e => {
+  if (!arrA) return;
+  const r = palco.getBoundingClientRect(), dx = (e.clientX - arrA.x) / r.width, dy = (e.clientY - arrA.y) / r.height, o = arrA.o;
+  if (arrA.red) {
+    editA.w = Math.max(.008, o.w + dx); editA.h = Math.max(.008, o.h + dy);
+    // etiqueta acompanha o canto se estiver na metade direita / inferior
+    for (const l of arrA.liga) { l.f.x = l.x + (l.x + l.f.w / 2 > o.x + o.w / 2 ? editA.w - o.w : 0); l.f.y = l.y + (l.y + l.f.h / 2 > o.y + o.h / 2 ? editA.h - o.h : 0); }
+  } else {
+    editA.x = o.x + dx; editA.y = o.y + dy;
+    for (const l of arrA.liga) { l.f.x = l.x + dx; l.f.y = l.y + dy; }
+  }
+  desenharFormas();
+});
+window.addEventListener('pointerup', () => { if (!arrA) return; arrA = null; salvarLayout(); desenhar(); });
+function novaArea(p) {
+  if (!admin()) return;
+  const a = { id: 'a' + novoId(), x: p.x - .03, y: p.y - .025, w: .06, h: .05, f: '#ceebfc', l: '#808080', t: 'Nova área', c: '#000000', s: 400, b: 1, p: 1 };
+  formas.push(a); salvarLayout(); desenharFormas(); abrirArea(a);
+}
+function restaurarLayout() {
+  if (!admin()) return;
+  if (!confirm('Voltar o mapa ao layout original? Todas as edições de áreas serão perdidas.')) return;
+  formas = structuredClone(FORMAS0); cacheSalas = null; gravar('.layout', null); desenharFormas(); desenhar();
+}
+
+/* ---------- abas ---------- */
+function aba(graf) {
+  $('#vMapa').hidden = graf; $('#vGraf').hidden = !graf;
+  $('#tMapa').setAttribute('aria-selected', !graf); $('#tGraf').setAttribute('aria-selected', graf);
+  if (graf) { modoAdicionar(false); concluirEdicao(); } else aplicar();
+}
+$('#tMapa').onclick = () => aba(false);
+$('#tGraf').onclick = () => aba(true);
+
+/* ---------- menu (botão direito e "⋯") ---------- */
+function abrirMenu(x, y, itens) {
+  menu.textContent = '';
+  for (const it of itens) {
+    if (!it) { menu.appendChild(document.createElement('hr')); continue; }
+    const b = document.createElement('button');
+    b.setAttribute('role', 'menuitem'); b.textContent = it.t; b.className = (it.perigo ? 'perigo ' : '') + (it.forte ? 'forte' : '');
+    b.onclick = () => { fecharMenu(); it.f(); };
+    menu.appendChild(b);
+  }
+  menu.hidden = false;
+  const r = menu.getBoundingClientRect();
+  menu.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 4)) + 'px';
+  menu.style.top = Math.max(4, Math.min(y, innerHeight - r.height - 4)) + 'px';
+  menu.querySelector('button').focus();
+}
+function fecharMenu() { menu.hidden = true; }
+document.addEventListener('pointerdown', e => { if (!menu.contains(e.target)) fecharMenu(); });
+window.addEventListener('blur', fecharMenu); window.addEventListener('scroll', fecharMenu, true);
+menu.addEventListener('keydown', e => {
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  e.preventDefault();
+  const bs = [...menu.querySelectorAll('button')], i = bs.indexOf(document.activeElement);
+  bs[(i + (e.key === 'ArrowDown' ? 1 : -1) + bs.length) % bs.length].focus();
+});
+$('#btnMais').onclick = e => {
+  const r = e.currentTarget.getBoundingClientRect();
+  const sair = { t: 'Sair (' + sessao.u + ')', f: () => { try { sessionStorage.removeItem(CHAVE + '.sessao'); } catch (x) {} location.reload(); } };
+  if (!admin()) return abrirMenu(r.right - 240, r.bottom + 4, [
+    { t: 'Exportar meus pontos (enviar ao PCM)', f: () => baixar('pontos-' + sessao.u + '.json', JSON.stringify({ versao: 2, pontos: novos.filter(n => n.autor === sessao.u) }), 'application/json') },
+    { t: 'Imprimir / PDF', f: () => { $('#zReset').click(); window.print(); } }, null, sair]);
+  abrirMenu(r.right - 240, r.bottom + 4, [
+    { t: 'Importar planilha SAP (.xlsx)', f: () => $('#arqSap').click() },
+    ...(sapExtra.length ? [{ t: `Remover ordens importadas (${sapExtra.length})`, perigo: true, f: limparSap }] : []), null,
+    { t: 'Exportar backup (pontos + layout)', f: exportar }, { t: 'Importar backup', f: () => $('#arq').click() }, null,
+    { t: 'Baixar CSV (com filtros)', f: csv }, { t: 'Imprimir / PDF', f: () => { $('#zReset').click(); window.print(); } }, null,
+    { t: 'Restaurar layout original', f: restaurarLayout },
+    ...(ocultos.length ? [{ t: `Restaurar históricos ocultos (${ocultos.length})`, f: restaurar }] : []), null, sair
+  ]);
+};
+mapa.addEventListener('contextmenu', e => {
+  e.preventDefault();
+  if (adicionando) modoAdicionar(false);
+  const r = palco.getBoundingClientRect();
+  const p = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+  const id = e.target.closest('.pino')?.dataset.id, itens = [];
+  if (!id) fecharLeque(); else if (tocarPino(id)) { fecharMenu(); return; }
+  let area = null;
+  const fm = e.target.closest('.forma');
+  if (fm) area = areaDe(formas.find(f => f.id === fm.dataset.id));
+  if (id) selecionar(id);
+  if (id?.startsWith('n:')) {
+    const n = novos.find(n => 'n:' + n.id === id);
+    if (podeEditar(n)) itens.push({ t: 'Editar ponto', f: () => abrirForm(n) }, { t: 'Mover ponto', f: () => modoAdicionar(true, n) });
+    if (admin()) itens.push({ t: n.status === 'Resolvido' ? 'Reabrir' : 'Marcar sanado', f: () => alternar(n) });
+    if (podeEditar(n)) itens.push({ t: 'Remover ponto', perigo: true, f: () => excluir(n) }, null);
+  } else if (id && admin()) {
+    const o = id.startsWith('o:') && hist().find(h => h.ordem === id.slice(2));
+    const sala = o ? o.sala : id.slice(2), rot = formas.find(f => f.q && f.t === sala), ords = o ? [o] : agrupar(hist())[sala] || [];
+    if (rot) area = areaDe(rot);
+    const abertas = ords.filter(h => !sanadoSap(h)), noMapa = ords.filter(h => sanadas.includes(h.ordem));
+    if (abertas.length) itens.push({ t: 'Marcar sanado' + (ords.length > 1 ? ' (' + abertas.length + ' ordem(ns) aberta(s))' : ''), forte: true,
+      f: () => { sanadas.push(...abertas.map(h => h.ordem)); salvar(); selecionar(id); } });
+    else if (noMapa.length) itens.push({ t: 'Reabrir', f: () => { sanadas = sanadas.filter(o => !noMapa.some(h => h.ordem === o)); salvar(); selecionar(id); } });
+    itens.push({ t: 'Remover histórico de ' + sala + ' do mapa', perigo: true, f: () => { ocultos.push(sala); salvar(); sel = null; det.textContent = 'Histórico de ' + sala + ' oculto. Restaure pelo menu ⋯.'; desenhar(); } }, null);
+  }
+  if (area && admin()) {
+    const cod = (area.q ? area : etiquetaDe(area))?.t, nome = (area.q ? '' : area.t || '').replace(/\s+/g, ' ');
+    itens.push({ t: 'Detalhes' + (nome || cod ? ': ' + [nome, cod].filter(Boolean).join(' · ') : ' da área'), forte: true, f: () => abrirArea(area) });
+  }
+  itens.push({ t: admin() ? '＋ Adicionar ponto aqui' : '＋ Sinalizar vazamento aqui', forte: !admin(), f: () => { pos = p; abrirForm(null); } });
+  if (admin()) itens.push({ t: '＋ Nova área aqui', f: () => novaArea(p) });
+  if (admin() && ocultos.length) itens.push({ t: `Restaurar históricos ocultos (${ocultos.length})`, f: restaurar });
+  abrirMenu(e.clientX, e.clientY, itens);
+});
+function restaurar() { ocultos = []; salvar(); if (!sel) det.textContent = VAZIO; desenhar(); }
+function alternar(n) { if (!admin()) return; n.status = n.status === 'Resolvido' ? 'Aberto' : 'Resolvido'; salvar(); selecionar('n:' + n.id); }
+function excluir(n) {
+  if (!podeEditar(n)) return;
+  if (!confirm('Remover este ponto? Não pode ser desfeito.')) return;
+  novos = novos.filter(x => x !== n); salvar(); sel = null; det.textContent = 'Ponto removido.'; desenhar();
+}
+
+/* ---------- zoom e arrasto ---------- */
+let z = 1, tx = 0, ty = 0;
+function aplicar() {
+  const W = mapa.clientWidth, Hv = mapa.clientHeight, Hf = W * 9 / 16;
+  if (!W) return;   // aba do mapa oculta
+  tx = Math.min(0, Math.max(W - W * z, tx));
+  ty = Math.min(-Hf * z * CT, Math.max(Hv - Hf * z * (1 - CB), ty));
+  palco.style.transform = `translate(${tx}px,${ty}px) scale(${z})`;
+  palco.style.setProperty('--z', z);
+}
+function zoomEm(f, cx, cy) {
+  const nz = Math.min(8, Math.max(1, z * f));
+  tx = cx - (cx - tx) * nz / z; ty = cy - (cy - ty) * nz / z; z = nz; aplicar();
+}
+const centro = f => zoomEm(f, mapa.clientWidth / 2, mapa.clientHeight / 2);
+$('#zMais').onclick = () => centro(1.5);
+$('#zMenos').onclick = () => centro(1 / 1.5);
+$('#zReset').onclick = () => { z = 1; tx = ty = 0; aplicar(); };
+for (const ev of ['pointerdown', 'click', 'contextmenu']) $('.zoom').addEventListener(ev, e => e.stopPropagation());
+mapa.addEventListener('wheel', e => {
+  e.preventDefault();
+  const r = mapa.getBoundingClientRect();
+  zoomEm(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX - r.left, e.clientY - r.top);
+}, { passive: false });
+let arr = null, arrastou = false;
+mapa.addEventListener('pointerdown', e => { if (e.button === 0) arr = { x: e.clientX, y: e.clientY, tx, ty }; arrastou = false; });
+window.addEventListener('pointermove', e => {
+  if (!arr) return;
+  const dx = e.clientX - arr.x, dy = e.clientY - arr.y;
+  if (!arrastou && Math.hypot(dx, dy) < 5) return;
+  arrastou = true; mapa.classList.add('arrastando');
+  tx = arr.tx + dx; ty = arr.ty + dy; aplicar();
+});
+window.addEventListener('pointerup', () => { arr = null; mapa.classList.remove('arrastando'); });
+// arrasto não pode virar clique (em pino ou no modo adicionar)
+mapa.addEventListener('click', e => { if (arrastou) { e.stopPropagation(); arrastou = false; } }, true);
+window.addEventListener('resize', () => { fecharMenu(); aplicar(); });
+function centralizar(x, y) {
+  if (z === 1) return;
+  const W = mapa.clientWidth;
+  tx = W / 2 - x * W * z; ty = mapa.clientHeight / 2 - y * W * 9 / 16 * z; aplicar();
+}
+
+/* ---------- dados visíveis (filtros) ---------- */
+function visiveis() {
+  const q = fQ.value.trim().toLowerCase(), o = fO.value, de = fDe.value, ate = fAte.value;
+  const ok = (txt, d, tipo) => (!q || txt.toLowerCase().includes(q)) && (!de || d >= de) && (!ate || d <= ate) && (!o || o === tipo);
+  return {
+    h: hist().filter(h => ok([h.sala, h.equip, h.desc, h.resp, h.ordem, h.nota].join(' '), h.ini, 'sap')),
+    n: novos.filter(n => ok([n.sala, n.desc, n.tipo, n.resp, n.ordem].join(' '), n.data, n.status === 'Resolvido' ? 'resolvido' : 'aberto'))
+  };
+}
+const sanadoSap = h => h.status === '@08@' || sanadas.includes(h.ordem);   // semáforo verde do SAP = concluída, ou fechada no mapa
+function agrupar(hs) { const g = {}; for (const h of hs) (g[h.sala] ||= []).push(h); return g; }
+function filtrar(c) { if ('q' in c) fQ.value = c.q; if ('o' in c) fO.value = c.o; if ('de' in c) { fDe.value = c.de; fAte.value = c.ate; } desenhar(); }
+for (const f of [fQ, fO, fDe, fAte]) f.addEventListener('input', desenhar);
+$('#fLimpa').onclick = () => { fQ.value = fO.value = fDe.value = fAte.value = ''; desenhar(); };
+
+function salaMaisProxima(x, y) {
+  let melhor = '', d = Infinity;
+  for (const [c, [sx, sy]] of Object.entries(salas())) {
+    const q = (sx - x) ** 2 + ((sy - y) * 9 / 16) ** 2;   // slide 16:9 -> corrige a distância vertical
+    if (q < d) { d = q; melhor = c; }
+  }
+  return melhor;
+}
+
+/* ---------- pinos sobrepostos: abrem em leque ao clicar, fecham ao clicar fora ---------- */
+let leque = null, separadas = new Set();   // leque: Map id -> [dx, dy] em px de tela; separadas: salas mostradas com um pino por ordem
+const pinoEl = id => [...palco.querySelectorAll('.pino')].find(p => p.dataset.id === id);
+function juntos(ref) {   // pinos a menos de 22 px de tela do pino de referência
+  const r = palco.getBoundingClientRect();
+  const pos = p => [parseFloat(p.style.left) / 100 * r.width, parseFloat(p.style.top) / 100 * r.height], [x0, y0] = pos(ref);
+  return [...palco.querySelectorAll('.pino')].filter(p => { const [x, y] = pos(p); return Math.hypot(x - x0, y - y0) < 22; });
+}
+function abrirLeque(els) {
+  const n = els.length, raio = Math.max(36, n * 14);   // arco só para cima: não corta na borda de baixo do mapa
+  leque = new Map();
+  els.forEach((p, i) => {
+    const a = Math.PI + Math.PI * (i + .5) / n, d = [Math.round(raio * Math.cos(a)), Math.round(raio * Math.sin(a))];
+    leque.set(p.dataset.id, d); p.classList.add('leque');
+    p.style.setProperty('--dx', d[0] + 'px'); p.style.setProperty('--dy', d[1] + 'px');
+  });
+}
+function fecharLeque() {
+  if (!leque) return;
+  for (const id of leque.keys()) { const p = pinoEl(id); if (p) { p.classList.remove('leque'); p.style.setProperty('--dx', '0px'); p.style.setProperty('--dy', '0px'); } }
+  leque = null;
+  // depois da animação de volta, junta de novo as ordens no pino da sala
+  if (separadas.size) setTimeout(() => { if (!leque) { separadas.clear(); desenhar(); } }, 350);
+}
+function tocarPino(id) {   // true = abriu leque (não seleciona agora)
+  if (leque?.has(id)) return false;
+  fecharLeque();
+  const el = pinoEl(id); if (!el) return false;
+  let g = juntos(el);
+  const multi = g.map(p => p.dataset.id).filter(i => i.startsWith('h:') && (agrupar(hist())[i.slice(2)] || []).length > 1);
+  if (g.length < 2 && !multi.length) return false;
+  if (multi.length) {
+    const ref = { style: { left: el.style.left, top: el.style.top } };
+    multi.forEach(i => separadas.add(i.slice(2))); desenhar();
+    g = juntos(ref); void palco.offsetWidth;   // força o estado "junto" antes de animar
+  }
+  abrirLeque(g); return true;
+}
+document.addEventListener('click', e => { if (!e.target.closest('.pino, #menu')) fecharLeque(); });
+
+function desenhar() {
+  const v = visiveis(), g = agrupar(v.h), S = salas();
+  palco.querySelectorAll('.pino').forEach(p => p.remove());
+  const lista = $('#lista'); lista.textContent = '';
+  const linha = (id, sala, resumo) => {
+    const l = document.createElement('button');
+    l.className = 'linha';
+    l.innerHTML = '<strong>' + esc(sala || '—') + '</strong><span>' + esc(resumo) + '</span>';
+    l.onclick = () => selecionar(id, true);
+    lista.appendChild(l);
+  };
+  const pino = (x, y, cls, txt, id, titulo, tam) => {
+    const b = document.createElement('button');
+    b.className = 'pino ' + cls + (sel === id ? ' sel' : '');
+    b.dataset.id = id;
+    b.style.left = x * 100 + '%'; b.style.top = y * 100 + '%';
+    if (tam) b.style.setProperty('--t', tam + 'px');
+    b.title = titulo; b.setAttribute('aria-label', titulo); b.innerHTML = '<span>' + esc(txt) + '</span>';
+    const d = leque?.get(id);
+    if (d) { b.classList.add('leque'); b.style.setProperty('--dx', d[0] + 'px'); b.style.setProperty('--dy', d[1] + 'px'); }
+    b.onclick = e => { e.stopPropagation(); if (!tocarPino(id)) selecionar(id); };
+    palco.appendChild(b);
+  };
+  for (const [sala, ords] of Object.entries(g)) {
+    const p = S[sala], id = 'h:' + sala;
+    // sala sem posição no mapa (código desconhecido): aparece só na lista
+    if (p && separadas.has(sala) && ords.length > 1) for (const h of ords) pino(p[0], p[1], sanadoSap(h) ? 'resolvido' : '', '1', 'o:' + h.ordem, sala + ' – ordem ' + h.ordem + ' – ' + h.desc);
+    else if (p) pino(p[0], p[1], ords.every(sanadoSap) ? 'resolvido' : '', ords.length, id, sala + ' – ' + ords.length + ' ordem(ns) SAP', Math.min(40, 26 + 5 * (ords.length - 1)));
+    linha(id, sala, (ords.length > 1 ? ords.length + ' ordens · ' : '') + ords[0].desc + (p ? '' : ' (sem posição no mapa)'));
+  }
+  for (const n of v.n) {
+    pino(n.x, n.y, n.status === 'Resolvido' ? 'resolvido' : 'novo', '!', 'n:' + n.id, n.sala + ' – ' + n.desc);
+    linha('n:' + n.id, n.sala, n.desc);
+  }
+  const tot = hist().length + novos.length, vis = v.h.length + v.n.length;
+  $('#qtd').textContent = vis === tot ? tot : vis + ' de ' + tot;
+  const san = v.h.filter(sanadoSap).length + v.n.filter(n => n.status === 'Resolvido').length, pc = vis ? Math.round(san / vis * 100) : 0;
+  $('#pct').innerHTML = '<span class="trilho"><i style="width:' + pc + '%"></i></span><b>' + pc + '% sanados</b><span>' + (vis - san) + ' abertos · ' + san + ' sanados</span>';
+  $('#fLimpa').hidden = !(fQ.value || fO.value || fDe.value || fAte.value);
+  if (!vis) lista.innerHTML = '<div class="vazio">Nenhum ponto com esses filtros.</div>';
+  if (!det.innerHTML) det.textContent = VAZIO;
+  $('#salas').innerHTML = Object.keys(S).sort().map(c => '<option value="' + esc(c) + '">').join('');
+  graficos(v);
+}
+
+/* ---------- gráficos ---------- */
+function barras(el, linhas, aoClicar) {   // linhas: [rótulo, valor, chave, cor?]
+  el.innerHTML = linhas.length ? '' : '<div class="vazio">Sem dados com esses filtros.</div>';
+  const max = Math.max(1, ...linhas.map(l => l[1]));
+  for (const [rot, val, chave, cor] of linhas) {
+    const b = document.createElement('button');
+    b.className = 'hb'; b.dataset.dica = rot + ': ' + val + ' ocorrência(s)'; b.setAttribute('aria-label', b.dataset.dica);
+    b.innerHTML = '<span>' + esc(rot) + '</span><div><i style="width:' + val / max * 100 + '%' + (cor ? ';--cor:' + cor : '') + '"></i></div><em>' + val + '</em>';
+    b.onclick = () => aoClicar(chave);
+    el.appendChild(b);
+  }
+}
+const contar = (itens, chave) => { const c = {}; for (const i of itens) { const k = chave(i); if (k) c[k] = (c[k] || 0) + 1; } return Object.entries(c).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])); };
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+function graficos(v) {
+  const todos = [...v.h.map(h => ({ sala: h.sala, resp: h.resp, d: h.ini })), ...v.n.map(n => ({ sala: n.sala, resp: n.resp, d: n.data }))];
+  const res = v.n.filter(n => n.status === 'Resolvido').length;
+  $('#kOrd').textContent = v.h.length; $('#kSalas').textContent = new Set(todos.map(t => t.sala).filter(Boolean)).size;
+  $('#kAb').textContent = v.n.length - res; $('#kRes').textContent = res;
+
+  barras($('#gSala'), contar(todos, t => t.sala).slice(0, 12).map(([k, c]) => [k, c, k]), k => filtrar({ q: k }));
+  barras($('#gResp'), contar(todos, t => t.resp).slice(0, 10).map(([k, c]) => [k, c, k]), k => filtrar({ q: k }));
+  barras($('#gStatus'), [['Histórico SAP', v.h.length, 'sap', 'var(--sap)'], ['Adicionados, abertos', v.n.length - res, 'aberto', 'var(--sap)'],
+                         ['Adicionados, sanados', res, 'resolvido', 'var(--ok)']], k => filtrar({ o: k }));
+
+  // colunas por mês, preenchendo meses sem ocorrência entre o primeiro e o último
+  const porMes = {}; for (const t of todos) if (t.d) porMes[t.d.slice(0, 7)] = (porMes[t.d.slice(0, 7)] || 0) + 1;
+  const chaves = Object.keys(porMes).sort(), gMes = $('#gMes');
+  if (!chaves.length) { gMes.innerHTML = '<div class="vazio">Sem dados com esses filtros.</div>'; return; }
+  const meses = []; let [a, m] = chaves[0].split('-').map(Number); const fim = chaves[chaves.length - 1];
+  for (let k; (k = a + '-' + String(m).padStart(2, '0')) <= fim && meses.length < 36; m === 12 ? (a++, m = 1) : m++) meses.push(k);
+  const max = Math.max(...Object.values(porMes));
+  gMes.innerHTML = '<div class="cols"></div><div class="rotulos"></div>';
+  for (const k of meses) {
+    const c = porMes[k] || 0, [ano, mes] = k.split('-').map(Number), rot = MESES[mes - 1] + '/' + String(ano).slice(2);
+    const b = document.createElement('button');
+    b.className = 'col'; b.dataset.dica = rot + ': ' + c + ' ocorrência(s)'; b.setAttribute('aria-label', b.dataset.dica);
+    b.innerHTML = '<em>' + (c || '') + '</em><i style="height:' + c / max * 8 + 'rem"></i>';
+    b.onclick = () => filtrar({ de: k + '-01', ate: k + '-' + new Date(ano, mes, 0).getDate() });
+    gMes.firstChild.appendChild(b);
+    const s = document.createElement('small'); s.textContent = rot; gMes.lastChild.appendChild(s);
+  }
+}
+$('#vGraf').addEventListener('mousemove', e => {
+  const alvo = e.target.closest('[data-dica]');
+  dica.hidden = !alvo; if (!alvo) return;
+  dica.textContent = alvo.dataset.dica;
+  dica.style.left = Math.min(e.clientX + 14, innerWidth - dica.offsetWidth - 6) + 'px'; dica.style.top = e.clientY + 16 + 'px';
+});
+$('#vGraf').addEventListener('mouseleave', () => { dica.hidden = true; });
+
+/* ---------- detalhes do ponto ---------- */
+function selecionar(id, focar) {
+  sel = id; desenhar();
+  if (id.startsWith('h:') || id.startsWith('o:')) {
+    const o = id.startsWith('o:') && hist().find(h => h.ordem === id.slice(2));
+    const sala = o ? o.sala : id.slice(2), ords = o ? [o] : agrupar(visiveis().h)[sala] || [], p = salas()[sala];
+    if (focar && p) centralizar(...p);
+    det.innerHTML = ords.map(h => {
+      const st = STATUS_SAP[h.status] || ['–', '#888'];
+      return '<div class="item"><b>' + esc(sala || 'Sem sala') + (h.equip ? ' · ' + esc(h.equip) : '') + '</b>' + esc(h.desc) +
+        '<small>Ordem ' + esc(h.ordem) + (h.nota ? ' · Nota ' + esc(h.nota) : '') + (h.tipo ? ' · ' + esc(h.tipo) : '') + '</small>' +
+        '<small>Início ' + dataBR(h.ini) + ' · Fim ' + dataBR(h.fim) + '</small>' +
+        '<small>Responsável: ' + esc(h.resp) + '</small>' +
+        '<small><span class="etq' + (st[0] === 'Amarelo' ? ' escura' : '') + '" style="background:' + st[1] + '">Semáforo SAP: ' + st[0] + '</span>' +
+        (sanadas.includes(h.ordem) ? ' <span class="etq" style="background:#2b8a3e">Sanado no mapa</span>' : '') + '</small></div>';
+    }).join('') || esc(VAZIO);
+  } else {
+    const n = novos.find(n => 'n:' + n.id === id); if (!n) { det.textContent = VAZIO; return; }
+    if (focar) centralizar(n.x, n.y);
+    const r = n.status === 'Resolvido';
+    det.innerHTML = '<div class="item"><b>' + esc(n.sala) + ' · ' + esc(n.tipo) + '</b>' + esc(n.desc) +
+      '<small>Data ' + dataBR(n.data) + ' · Gravidade ' + esc(n.grav) + '</small>' +
+      (n.resp ? '<small>Responsável: ' + esc(n.resp) + '</small>' : '') +
+      (n.ordem ? '<small>Nota / Ordem: ' + esc(n.ordem) + '</small>' : '') +
+      '<small><span class="etq" style="background:' + (r ? '#2b8a3e' : '#c92a2a') + '">' + (r ? 'Sanado' : 'Aberto') + '</span></small>' +
+      (n.autor ? '<small>Sinalizado por ' + esc(n.autor) + '</small>' : '') +
+      '<div class="acoes">' + (podeEditar(n) ? '<button id="aEd">Editar</button><button id="aMv">Mover</button>' : '') +
+      (admin() ? '<button id="aSt">' + (r ? 'Reabrir' : 'Marcar sanado') + '</button>' : '') +
+      (podeEditar(n) ? '<button id="aRm" class="perigo">Remover</button>' : '') + '</div></div>';
+    const liga = (s, f) => { const b = $(s); if (b) b.onclick = f; };
+    liga('#aEd', () => abrirForm(n)); liga('#aMv', () => modoAdicionar(true, n));
+    liga('#aSt', () => alternar(n)); liga('#aRm', () => excluir(n));
+  }
+}
+
+/* ---------- adicionar / mover ponto ---------- */
+function avisar(texto, aoConcluir) {
+  const av = $('#aviso'); av.hidden = false; av.firstChild.textContent = texto;
+  $('#avisoBtn').hidden = !aoConcluir; $('#avisoBtn').onclick = aoConcluir || null;
+}
+function modoAdicionar(on, mover) {
+  if (on) concluirEdicao();
+  adicionando = on; movendo = on ? mover || null : null;
+  mapa.classList.toggle('adicionando', on);
+  if (on) avisar((movendo ? 'Clique na nova posição do ponto.' : 'Clique no local do vazamento no mapa.') + ' (Esc cancela)');
+  else if (!editA) $('#aviso').hidden = true;
+  $('#btnNovo').textContent = on ? 'Cancelar' : ROT_NOVO;
+}
+$('#btnNovo').onclick = () => { if (!adicionando) aba(false); modoAdicionar(!adicionando); };
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (!menu.hidden) fecharMenu(); else if (adicionando) modoAdicionar(false); else concluirEdicao();
+});
+mapa.addEventListener('click', e => {
+  if (!adicionando) return;
+  const r = palco.getBoundingClientRect();   // já inclui zoom e deslocamento
+  pos = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+  const n = movendo; modoAdicionar(false);
+  if (n) { n.x = pos.x; n.y = pos.y; n.sala = salaMaisProxima(pos.x, pos.y); salvar(); selecionar('n:' + n.id); }
+  else abrirForm(null);
+});
+
+function abrirForm(n) {
+  if (n && !podeEditar(n)) return;
+  editando = n;
+  frm.elements.status.disabled = !admin();   // só PCM resolve / reabre
+  $('#dlgTit').textContent = n ? 'Editar ponto de vazamento' : 'Novo ponto de vazamento';
+  frm.reset();
+  const hoje = new Date(); hoje.setMinutes(hoje.getMinutes() - hoje.getTimezoneOffset());
+  const v = n || { sala: salaMaisProxima(pos.x, pos.y), data: hoje.toISOString().slice(0, 10), tipo: 'Óleo hidráulico', grav: 'Média', status: 'Aberto' };
+  for (const k of ['sala', 'data', 'desc', 'tipo', 'grav', 'resp', 'ordem', 'status']) frm.elements[k].value = v[k] ?? '';
+  dlg.showModal();
+}
+for (const b of document.querySelectorAll('dialog .fecha')) b.onclick = () => b.closest('dialog').close();
+frm.addEventListener('submit', () => {
+  const f = Object.fromEntries(new FormData(frm));
+  f.sala = f.sala.trim().toUpperCase(); f.desc = f.desc.trim();
+  let n = editando;
+  if (!admin()) f.status = n ? n.status : 'Aberto';   // campo desabilitado não vem no FormData
+  if (n) Object.assign(n, f);
+  else { n = { id: novoId(), x: pos.x, y: pos.y, autor: sessao.u, ...f }; novos.push(n); }
+  salvar(); selecionar('n:' + n.id);
+});
+
+/* ---------- importar planilha SAP (.xlsx lido no próprio navegador) ---------- */
+async function lerXlsx(arq) {   // -> matriz de textos da primeira aba
+  const b = new Uint8Array(await arq.arrayBuffer()), dv = new DataView(b.buffer);
+  let fim = b.length - 22; while (fim >= 0 && dv.getUint32(fim, true) !== 0x06054b50) fim--;
+  if (fim < 0) throw new Error('não é um arquivo .xlsx válido');
+  const ent = {}; let p = dv.getUint32(fim + 16, true);
+  for (let i = dv.getUint16(fim + 10, true); i--;) {
+    const nl = dv.getUint16(p + 28, true);
+    ent[new TextDecoder().decode(b.subarray(p + 46, p + 46 + nl))] = { met: dv.getUint16(p + 10, true), tam: dv.getUint32(p + 20, true), pos: dv.getUint32(p + 42, true) };
+    p += 46 + nl + dv.getUint16(p + 30, true) + dv.getUint16(p + 32, true);
+  }
+  const xml = async nome => {
+    const e = ent[nome]; if (!e) return null;
+    const ini = e.pos + 30 + dv.getUint16(e.pos + 26, true) + dv.getUint16(e.pos + 28, true), dados = b.subarray(ini, ini + e.tam);
+    const txt = e.met === 8 ? await new Response(new Blob([dados]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text() : new TextDecoder().decode(dados);
+    return new DOMParser().parseFromString(txt, 'application/xml');
+  };
+  const ss = [...((await xml('xl/sharedStrings.xml'))?.getElementsByTagName('si') || [])].map(si => [...si.getElementsByTagName('t')].map(t => t.textContent).join(''));
+  const aba = Object.keys(ent).filter(n => /^xl\/worksheets\/sheet\d*\.xml$/i.test(n)).sort((a, c) => a.length - c.length || a.localeCompare(c))[0];
+  const doc = await xml(aba); if (!doc) throw new Error('planilha sem abas');
+  return [...doc.getElementsByTagName('row')].map(row => {
+    const l = [];
+    for (const c of row.getElementsByTagName('c')) {
+      let col = 0; for (const ch of c.getAttribute('r').replace(/\d/g, '')) col = col * 26 + ch.charCodeAt(0) - 64;
+      const v = c.getElementsByTagName('v')[0]?.textContent, t = c.getAttribute('t');
+      l[col - 1] = t === 's' ? ss[+v] ?? '' : t === 'inlineStr' ? c.textContent : v ?? '';
+    }
+    return l;
+  });
+}
+const semAcento = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+function dataSap(v) {   // número de série do Excel ou dd.mm.aaaa -> aaaa-mm-dd
+  v = String(v ?? '').trim(); if (!v) return '';
+  if (/^\d+(\.\d+)?$/.test(v)) return new Date(Date.UTC(1899, 11, 30) + Math.floor(+v) * 864e5).toISOString().slice(0, 10);
+  const m = v.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})/); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : '';
+}
+function acharSala(colSala, desc, conhecidas) {
+  // 1) coluna Sala: "F065", "A0B075" -> último código no padrão letra + 3 dígitos
+  const naColuna = String(colSala || '').toUpperCase().match(/[A-J]\d{3}/g);
+  if (naColuna) return naColuna.find(c => conhecidas.has(c)) || naColuna[naColuna.length - 1];
+  // 2) descrição: "H10 Limpeza", "B75 ..." , "I130 ..." -> completa com zero; só aceita se a sala existe no mapa
+  for (const m of String(desc || '').toUpperCase().matchAll(/\b([A-J])(\d{2,3})\b/g)) {
+    const c = m[1] + m[2].padStart(3, '0'); if (conhecidas.has(c)) return c;
+  }
+  return '';
+}
+async function importarSap(arq) {
+  if (!admin()) { alert('Somente usuários PCM importam planilhas.'); return; }
+  let linhas;
+  try { linhas = await lerXlsx(arq); } catch (e) { alert('Não consegui ler a planilha: ' + e.message + '.\nExporte do SAP como planilha Excel (.xlsx).'); return; }
+  const cab = (linhas[0] || []).map(semAcento), col = (...nomes) => cab.findIndex(c => nomes.includes(c));
+  const C = { status: col('status'), resp: col('denominacao de objeto'), sala: col('sala'), equip: col('denominacao do objeto tecnico'), desc: col('descricao'),
+              ini: col('data-base do inicio', 'data de inicio'), fim: col('data-base do fim', 'data de fim'), nota: col('nota'), ordem: col('ordem'), tipo: col('tipo de ordem') };
+  if (C.desc < 0 || C.ordem < 0) { alert('Planilha fora do padrão: não achei as colunas "Descrição" e "Ordem" na primeira linha.\nUse a mesma variante de lista do SAP da exportação anterior.'); return; }
+  const conhecidas = new Set(Object.keys(salas())), ja = new Set([...HIST, ...sapExtra].map(h => h.ordem));
+  const cel = (l, i) => i < 0 ? '' : String(l[i] ?? '').trim();
+  const lidas = linhas.slice(1).filter(l => cel(l, C.ordem)).map(l => ({
+    status: cel(l, C.status), resp: cel(l, C.resp), sala: acharSala(cel(l, C.sala), cel(l, C.desc), conhecidas), equip: cel(l, C.equip), desc: cel(l, C.desc),
+    ini: dataSap(cel(l, C.ini)), fim: dataSap(cel(l, C.fim)), nota: cel(l, C.nota), ordem: cel(l, C.ordem), tipo: cel(l, C.tipo) }));
+  const novas = lidas.filter(h => !ja.has(h.ordem)), vaz = novas.filter(h => VAZAMENTO.test(h.desc));
+  if (!novas.length) { alert(lidas.length ? 'Nada novo: as ' + lidas.length + ' ordens da planilha já estão no mapa.' : 'Planilha sem ordens.'); return; }
+  $('#impTxt').textContent = arq.name + '\n' + lidas.length + ' ordens na planilha, ' + (lidas.length - novas.length) + ' já estão no mapa.\n' +
+    novas.length + ' novas, das quais ' + vaz.length + ' têm "vazamento" ou "mangueira" na descrição.';
+  $('#impVaz').textContent = 'Só vazamentos (' + vaz.length + ')'; $('#impVaz').disabled = !vaz.length;
+  $('#impTodas').textContent = 'Todas (' + novas.length + ')';
+  const d = $('#dlgImp');
+  d.onclose = () => {
+    const entram = d.returnValue === 'vaz' ? vaz : d.returnValue === 'todas' ? novas : null; if (!entram) return;
+    sapExtra.push(...entram); gravar('.sap', sapExtra); desenhar();
+    const semSala = entram.filter(h => !h.sala), fora = [...new Set(entram.filter(h => h.sala && !conhecidas.has(h.sala)).map(h => h.sala))];
+    alert(entram.length + ' ordem(ns) adicionada(s) ao mapa.' +
+      (semSala.length ? '\n\n' + semSala.length + ' sem sala reconhecida (aparecem só na lista): ordens ' + semSala.map(h => h.ordem).slice(0, 8).join(', ') : '') +
+      (fora.length ? '\n\nSalas que não existem no mapa (sem pino): ' + fora.join(', ') + '.\nCrie a área e ponha esse código em Detalhes para o pino aparecer.' : ''));
+  };
+  d.returnValue = ''; d.showModal();
+}
+function limparSap() { if (admin() && confirm('Remover do mapa as ' + sapExtra.length + ' ordens importadas de planilhas? O histórico original fica.')) { sapExtra = []; gravar('.sap', null); desenhar(); } }
+$('#arqSap').onchange = e => { const a = e.target.files[0]; e.target.value = ''; if (a) importarSap(a); };
+let arrastes = 0;
+window.addEventListener('dragenter', e => { if ([...e.dataTransfer.types].includes('Files')) { arrastes++; document.body.classList.add('soltar'); } });
+window.addEventListener('dragleave', () => { if (--arrastes <= 0) { arrastes = 0; document.body.classList.remove('soltar'); } });
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => {
+  e.preventDefault(); arrastes = 0; document.body.classList.remove('soltar');
+  const a = e.dataTransfer.files[0]; if (!a) return;
+  if (/\.xlsx$/i.test(a.name)) importarSap(a); else if (/\.json$/i.test(a.name)) importarBackup(a); else alert('Arraste a planilha do SAP em formato .xlsx (ou um backup .json).');
+});
+
+/* ---------- backup, CSV ---------- */
+function baixar(nome, texto, tipo) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([texto], { type: tipo })); a.download = nome; a.click();
+  URL.revokeObjectURL(a.href);
+}
+function exportar() { baixar('backup-mapa-vazamentos-SRC2.json', JSON.stringify({ versao: 2, pontos: novos, sap: sapExtra, ocultos, sanadas, layout: ler('.layout', null) }), 'application/json'); }
+// arquivo externo não é confiável: cada item é validado antes de entrar
+const num01 = v => Number.isFinite(v) && v > -0.5 && v < 1.5, txt = v => v === undefined || typeof v === 'string', cor = v => !v || (typeof v === 'string' && COR.test(v));
+const okPonto = d => d && typeof d.id === 'string' && d.x >= 0 && d.x <= 1 && d.y >= 0 && d.y <= 1 && typeof d.desc === 'string';
+const okForma = f => f && typeof f.id === 'string' && [f.x, f.y, f.w, f.h].every(num01) && txt(f.t) && txt(f.e) && cor(f.f) && cor(f.l) && cor(f.c);
+const okOrdem = h => h && typeof h.ordem === 'string' && ['status', 'resp', 'sala', 'equip', 'desc', 'ini', 'fim', 'nota', 'tipo'].every(k => typeof h[k] === 'string');
+async function importarBackup(arq) {
+  if (!admin()) { alert('Somente usuários PCM importam backups.'); return; }
+  try {
+    let d = JSON.parse(await arq.text()); if (Array.isArray(d)) d = { pontos: d };   // formato antigo: só pontos
+    if (!d || typeof d !== 'object') throw 0;
+    const ids = new Set(novos.map(n => n.id)), pts = (d.pontos || []).filter(p => okPonto(p) && !ids.has(p.id));
+    const ords = new Set([...HIST, ...sapExtra].map(h => h.ordem)), sap = (d.sap || []).filter(h => okOrdem(h) && !ords.has(h.ordem));
+    if (Array.isArray(d.sanadas)) sanadas = [...new Set([...sanadas, ...d.sanadas.filter(o => typeof o === 'string')])];
+    novos.push(...pts); sapExtra.push(...sap); salvar(); gravar('.sap', sapExtra);
+    let msg = pts.length + ' ponto(s) e ' + sap.length + ' ordem(ns) SAP importados.';
+    if (Array.isArray(d.layout) && d.layout.length && d.layout.every(okForma) && confirm('O backup traz um layout de mapa editado. Substituir o layout atual por ele?')) {
+      formas = d.layout; salvarLayout(); desenharFormas(); msg += ' Layout substituído.';
+    }
+    desenhar(); alert(msg);
+  } catch (err) { alert('Arquivo inválido. Use um arquivo gerado por "Exportar backup".'); }
+}
+$('#arq').onchange = e => { const a = e.target.files[0]; e.target.value = ''; if (a) importarBackup(a); };
+function csv() {
+  const v = visiveis();
+  const c = x => '"' + String(x ?? '').replace(/"/g, '""').replace(/^([=+\-@])/, "'$1") + '"';
+  const linhas = [['Origem', 'Sala', 'Equipamento', 'Descrição', 'Tipo', 'Gravidade', 'Data', 'Fim', 'Responsável', 'Ordem', 'Nota', 'Status']];
+  for (const h of v.h) linhas.push(['SAP', h.sala, h.equip, h.desc, h.tipo, '', dataBR(h.ini), dataBR(h.fim), h.resp, h.ordem, h.nota, (STATUS_SAP[h.status] || [''])[0]]);
+  for (const n of v.n) linhas.push(['Adicionado', n.sala, '', n.desc, n.tipo, n.grav, dataBR(n.data), '', n.resp, n.ordem, '', n.status]);
+  baixar('vazamentos-SRC2.csv', '﻿' + linhas.map(l => l.map(c).join(';')).join('\r\n'), 'text/csv');
+}
+
+/* ---------- login (controle de perfil local; não é barreira de segurança: tudo roda no navegador) ---------- */
+let contas = ler('.contas', []), modo = 'login';   // login | registro | reset
+const frmLogin = $('#frmLogin'), erroLogin = $('#loginErro');
+const papelDe = u => u.startsWith('PCM') ? 'pcm' : u.startsWith('PRO') ? 'pro' : null;
+const hexDe = buf => [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, '0')).join('');
+async function derivar(senha, salHex) {   // nunca guarda a senha: só o resultado de PBKDF2 com sal por conta
+  const chave = await crypto.subtle.importKey('raw', new TextEncoder().encode(senha), 'PBKDF2', false, ['deriveBits']);
+  const sal = Uint8Array.from(salHex.match(/../g), h => parseInt(h, 16));
+  return hexDe(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: sal, iterations: 150000, hash: 'SHA-256' }, chave, 256));
+}
+function modoLogin(m) {
+  modo = m; erroLogin.textContent = '';
+  const novo = m !== 'login';
+  $('#lblConf').hidden = !novo;
+  $('#lblSenha').firstChild.textContent = m === 'reset' ? 'Nova senha' : 'Senha';
+  $('#loginBtn').textContent = { login: 'Entrar', registro: 'Criar conta', reset: 'Redefinir senha' }[m];
+  $('#loginTroca').textContent = novo ? 'Já tenho conta' : 'Registrar-se';
+  $('#loginEsqueci').hidden = novo;
+  frmLogin.elements.s.autocomplete = novo ? 'new-password' : 'current-password';
+}
+$('#loginTroca').onclick = () => modoLogin(modo === 'login' ? 'registro' : 'login');
+$('#loginEsqueci').onclick = () => modoLogin('reset');
+frmLogin.addEventListener('submit', async e => {
+  e.preventDefault();
+  const el = frmLogin.elements, u = el.u.value.trim().toUpperCase(), s = el.s.value, btn = $('#loginBtn');
+  const falha = m => { erroLogin.textContent = m; };
+  erroLogin.textContent = '';
+  if (!u || !s) return falha('Preencha usuário e senha.');
+  btn.disabled = true;
+  try {
+    if (modo === 'reset') {
+      // shortcut: sem servidor/e-mail não há como provar identidade; qualquer um no PC redefine. Trocar por PCM redefinindo quando houver servidor.
+      const c = contas.find(c => c.u === u);
+      if (!c) return falha('Usuário não encontrado.');
+      if (s.length < 6) return falha('A senha precisa de 6 ou mais caracteres.');
+      if (s !== el.c.value) return falha('As senhas não conferem.');
+      c.sal = hexDe(crypto.getRandomValues(new Uint8Array(16)));
+      c.hash = await derivar(s, c.sal); gravar('.contas', contas);
+    } else if (modo === 'registro') {
+      if (!papelDe(u)) return falha('O usuário deve começar com PCM ou PRO.');
+      if (!/^[A-Z0-9._-]{4,24}$/.test(u)) return falha('Use de 4 a 24 letras, números, ponto, hífen ou sublinhado.');
+      if (s.length < 6) return falha('A senha precisa de 6 ou mais caracteres.');
+      if (s !== el.c.value) return falha('As senhas não conferem.');
+      if (contas.some(c => c.u === u)) return falha('Esse usuário já existe.');
+      const sal = hexDe(crypto.getRandomValues(new Uint8Array(16)));
+      contas.push({ u, sal, hash: await derivar(s, sal) }); gravar('.contas', contas);
+    } else {
+      const c = contas.find(c => c.u === u);
+      // mesma mensagem para usuário inexistente e senha errada
+      if (!c || await derivar(s, c.sal) !== c.hash) return falha('Usuário ou senha incorretos.');
+    }
+    try { sessionStorage.setItem(CHAVE + '.sessao', u); } catch (x) {}
+    entrar(u);
+  } catch (err) { falha('Este navegador não permite o login local. Use Edge ou Chrome atualizado.'); }
+  finally { btn.disabled = false; el.s.value = el.c.value = ''; }
+});
+function entrar(u) {
+  sessao = { u, papel: papelDe(u) };
+  const adm = admin();
+  $('#quemU').textContent = u; $('#quemP').textContent = adm ? 'Administrador (PCM)' : 'Processos';
+  ROT_NOVO = adm ? '＋ Novo ponto' : '＋ Sinalizar vazamento'; $('#btnNovo').textContent = ROT_NOVO;
+  VAZIO = adm ? 'Clique em um ponto do mapa. Botão direito numa área abre Detalhes.' : 'Para sinalizar um vazamento, use o botão "＋ Sinalizar vazamento" ou o botão direito no local.';
+  $('#legExtra').textContent = adm ? 'Botão direito numa área: Detalhes · Arraste uma planilha SAP (.xlsx) para importar' : 'Botão direito no local: sinalizar vazamento';
+  document.body.classList.remove('fora');
+  aplicar(); desenharFormas(); desenhar();
+}
+(() => {   // sessão continua enquanto a aba estiver aberta
+  let u = null; try { u = sessionStorage.getItem(CHAVE + '.sessao'); } catch (x) {}
+  if (u && contas.some(c => c.u === u)) entrar(u); else frmLogin.elements.u.focus();
+})();
+</script>
+</body>
+</html>
