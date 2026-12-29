@@ -1,26 +1,13 @@
-rules_version = '2';
-// Cole no console Firebase > Firestore Database > Regras > Publicar.
-// Duas contas genéricas, criadas em Authentication > Adicionar usuário:
-//   MANUTSRC2 = manutsrc2@mapa-src2.app (manutenção, administra tudo)
-//   PRODUSRC2 = produsrc2@mapa-src2.app (produção, sinaliza vazamentos)
-service cloud.firestore {
-  match /databases/{database}/documents {
-    function email() { return request.auth.token.email; }
-    function liberado() { return request.auth != null && email() in ['manutsrc2@mapa-src2.app', 'produsrc2@mapa-src2.app']; }
-    function pcm() { return request.auth != null && email() == 'manutsrc2@mapa-src2.app'; }
-    function eu() { return email().split('@')[0].upper(); }
+// Trecho do Mapa de Vazamentos nas regras do projeto planboard-src2 (o mesmo do Portal e do PlanBoard).
+// Colar dentro de "match /databases/{database}/documents", junto das outras regras: usa quem(), novo(), manut() e todos(), que ja existem la.
 
-    // pontos de vazamento: produção cria e mexe só nos seus; manutenção mexe em todos
-    match /pontos/{id} {
-      allow read: if liberado();
-      allow create: if pcm() || (liberado() && request.resource.data.autor == eu());
-      allow update: if pcm() || (liberado() && resource.data.autor == eu() && request.resource.data.autor == eu());
-      allow delete: if pcm() || (liberado() && resource.data.autor == eu());
+    // ---------- Mapa de Vazamentos ----------
+    // pontos: a Producao cria e mexe so nos seus; a Manutencao mexe em todos
+    match /vazPontos/{id} {
+      allow read: if todos();
+      allow create: if manut() || (todos() && novo().autor == quem());
+      allow update: if manut() || (todos() && resource.data.autor == quem() && novo().autor == quem());
+      allow delete: if manut() || (todos() && resource.data.autor == quem());
     }
-    // layout, ordens SAP importadas, ocultos, sanadas: só manutenção grava
-    match /dados/{doc} {
-      allow read: if liberado();
-      allow write: if pcm();
-    }
-  }
-}
+    // layout, ordens SAP importadas, ocultos, sanadas e credito: so a Manutencao grava
+    match /vazDados/{doc} { allow read: if todos(); allow write: if manut(); }
