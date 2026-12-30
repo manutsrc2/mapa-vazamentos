@@ -97,6 +97,7 @@
   .pct .trilho { width:6rem; height:.5rem; border-radius:1rem; background:#c92a2a; overflow:hidden; }
   .pct .trilho i { display:block; height:100%; background:#2b8a3e; }
   .pino.sel { z-index:7; border-color:#111; box-shadow:0 0 0 3px #fff, 0 0 0 5px #111; }
+  .pino.selo.sel { box-shadow:0 0 0 1.5px #fff, 0 0 0 3px #111; }
   @media (prefers-reduced-motion:no-preference) {
     .pino.sel { animation:pulso 1.4s ease-out infinite; }
     .pino.alerta::after { content:""; position:absolute; inset:-1px; border-radius:50%; background:var(--vaza); z-index:-1; animation:alerta 2s ease-out infinite; }
@@ -472,11 +473,12 @@ function desenharFormas() {
   }
   pintar();
 }
-elFormas.addEventListener('click', e => {   // célula vermelha abre o vazamento dela
-  const sala = e.target.closest('.cel.vaza')?.dataset.sala;
+elFormas.addEventListener('click', e => {   // clicar na célula abre os vazamentos dela
+  const sala = e.target.closest('.cel')?.dataset.sala;
   if (!sala || adicionando || editA) return;
-  const v = visiveis(), n = v.n.find(n => n.sala === sala && n.status !== 'Resolvido');
-  selecionar(v.h.some(h => h.sala === sala && !sanadoSap(h)) ? 'h:' + sala : 'n:' + n.id);
+  const v = visiveis(), hs = v.h.filter(h => h.sala === sala), ns = v.n.filter(n => n.sala === sala);
+  if (!hs.length && !ns.length) return;
+  selecionar(!hs.length && ns.length === 1 ? 'n:' + ns[0].id : !ns.length ? 'h:' + sala : 's:' + sala);
 });
 function pintar() { for (const d of elFormas.querySelectorAll('.cel')) d.classList.toggle('vaza', vazando.has(d.dataset.sala)); }
 const frmArea = $('#frmArea'), dlgArea = $('#dlgArea');
@@ -613,12 +615,17 @@ mapa.addEventListener('contextmenu', e => {
   const fm = e.target.closest('.forma');
   if (fm) area = areaDe(formas.find(f => f.id === fm.dataset.id));
   if (id) selecionar(id);
-  if (id?.startsWith('n:')) {
-    const n = novos.find(n => 'n:' + n.id === id);
-    if (podeEditar(n)) itens.push({ t: 'Editar ponto', f: () => abrirForm(n) }, { t: 'Mover ponto', f: () => modoAdicionar(true, n) });
-    if (admin()) itens.push({ t: n.status === 'Resolvido' ? 'Reabrir' : 'Marcar sanado', f: () => alternar(n) });
-    if (podeEditar(n)) itens.push({ t: 'Remover ponto', perigo: true, f: () => excluir(n) }, null);
-  } else if (id && admin()) {
+  const salaCel = !id && fm?.dataset.sala;
+  const soUmNovo = salaCel ? (() => { const v = visiveis(), hs = v.h.filter(h => h.sala === salaCel), ns = v.n.filter(n => n.sala === salaCel); return !hs.length && ns.length === 1 ? ns[0] : null; })() : null;
+  if (id?.startsWith('n:') || soUmNovo) {
+    const n = soUmNovo || novos.find(n => 'n:' + n.id === id);
+    if (n) {
+      if (soUmNovo) selecionar('n:' + n.id);
+      if (podeEditar(n)) itens.push({ t: 'Editar ponto', f: () => abrirForm(n) }, { t: 'Mover ponto', f: () => modoAdicionar(true, n) });
+      if (admin()) itens.push({ t: n.status === 'Resolvido' ? 'Reabrir' : 'Marcar sanado', f: () => alternar(n) });
+      if (podeEditar(n)) itens.push({ t: 'Remover ponto', perigo: true, f: () => excluir(n) }, null);
+    }
+  } else if (id && admin() && !id.startsWith('s:')) {
     const o = id.startsWith('o:') && hist().find(h => h.ordem === id.slice(2));
     const sala = o ? o.sala : id.slice(2), rot = formas.find(f => f.q && f.t === sala), ords = o ? [o] : agrupar(hist())[sala] || [];
     if (rot) area = areaDe(rot);
@@ -743,7 +750,8 @@ function tocarPino(id) {   // true = abriu leque (não seleciona agora)
   fecharLeque();
   const el = pinoEl(id); if (!el) return false;
   let g = juntos(el);
-  const multi = g.map(p => p.dataset.id).filter(i => i.startsWith('h:') && (agrupar(hist())[i.slice(2)] || []).length > 1);
+  const totalSala = s => { const v = visiveis(); return v.h.filter(h => h.sala === s).length + v.n.filter(n => n.sala === s).length; };
+  const multi = g.map(p => p.dataset.id).filter(i => (i.startsWith('h:') || i.startsWith('s:')) && totalSala(i.slice(2)) > 1);
   if (g.length < 2 && !multi.length) return false;
   if (multi.length) {
     const ref = { style: { left: el.style.left, top: el.style.top } };
@@ -778,22 +786,26 @@ function desenhar() {
     b.onclick = e => { e.stopPropagation(); if (!tocarPino(id)) selecionar(id); };
     palco.appendChild(b);
   };
-  for (const [sala, ords] of Object.entries(g)) {
-    const p = S[sala], id = 'h:' + sala;
-    // sala sem posição no mapa (código desconhecido): aparece só na lista
-    const aberta = !ords.every(sanadoSap), junto = v.n.some(n => n.sala === sala && n.status !== 'Resolvido');
+  const gn = agrupar(v.n.filter(n => S[n.sala]));
+  for (const sala of new Set([...Object.keys(g), ...Object.keys(gn)])) {
+    const ords = g[sala] || [], pts = gn[sala] || [], p = S[sala];
+    const abSap = ords.filter(h => !sanadoSap(h)), abPts = pts.filter(n => n.status !== 'Resolvido'), aberta = abSap.length + abPts.length > 0;
+    const okSap = ords.filter(sanadoSap), okPts = pts.filter(n => n.status === 'Resolvido'), totOk = okSap.length + okPts.length;
     if (p && aberta) vazando.add(sala);
-    if (p && separadas.has(sala) && ords.length > 1) for (const h of ords) pino(p[0], p[2], sanadoSap(h) ? 'selo resolvido' : 'selo alerta', sanadoSap(h) ? '1' : '!', 'o:' + h.ordem, sala + ' – ordem ' + h.ordem + ' – ' + h.desc);
-    else if (p) pino(junto && !aberta ? p[3] : p[0], p[2], aberta ? 'selo alerta' : 'selo resolvido', aberta ? '!' : ords.length, id, sala + ' – ' + ords.length + ' ordem(ns) SAP' + (aberta ? ' – vazamento aberto' : ''));
-    linha(id, sala, (ords.length > 1 ? ords.length + ' ordens · ' : '') + ords[0].desc + (p ? '' : ' (sem posição no mapa)'));
+    if (p && separadas.has(sala) && ords.length + pts.length > 1) {
+      for (const h of ords) pino(p[0], p[2], sanadoSap(h) ? 'selo resolvido' : 'selo alerta', sanadoSap(h) ? '1' : '!', 'o:' + h.ordem, sala + ' – ordem ' + h.ordem + ' – ' + h.desc);
+      for (const n of pts) pino(p[0], p[2], n.status === 'Resolvido' ? 'selo resolvido' : 'selo alerta', n.status === 'Resolvido' ? '1' : '!', 'n:' + n.id, sala + ' – ' + n.desc);
+    } else if (p) {
+      const idAb = !abSap.length && abPts.length === 1 ? 'n:' + abPts[0].id : !abPts.length ? 'h:' + sala : 's:' + sala;
+      const idOk = !okSap.length && okPts.length === 1 ? 'n:' + okPts[0].id : !okPts.length ? 'h:' + sala : 's:' + sala;
+      if (aberta) pino(p[0], p[2], 'selo alerta', '!', idAb, sala + ' – ' + (abSap.length + abPts.length) + ' vazamento(s) aberto(s)');
+      if (totOk) pino(aberta ? p[3] : p[0], p[2], 'selo resolvido', totOk, idOk, sala + ' – ' + totOk + ' sanado(s)');
+    }
+    if (ords.length) linha('h:' + sala, sala, (ords.length > 1 ? ords.length + ' ordens · ' : '') + ords[0].desc + (p ? '' : ' (sem posição no mapa)'));
   }
   for (const n of v.n) {
-    if (n.status !== 'Resolvido' && S[n.sala] && !vazando.has(n.sala)) {   // só pontos adicionados: o "!" da célula é enfeite, o clique fica no pino do local exato
-      vazando.add(n.sala);
-      const e = document.createElement('div'); e.className = 'pino selo alerta'; e.innerHTML = '<span>!</span>'; e.setAttribute('aria-hidden', 'true');
-      e.style.left = S[n.sala][0] * 100 + '%'; e.style.top = S[n.sala][2] * 100 + '%'; palco.appendChild(e);
-    }
-    pino(n.x, n.y, n.status === 'Resolvido' ? 'resolvido' : 'novo', '', 'n:' + n.id, n.sala + ' – ' + n.desc, 18);
+    // pontos em células conhecidas ficam ocultos sobre o nome da célula (mostram só a cor/selo no topo); fora do mapa mantêm o pino
+    if (!S[n.sala]) pino(n.x, n.y, n.status === 'Resolvido' ? 'resolvido' : 'novo', '', 'n:' + n.id, (n.sala ? n.sala + ' – ' : '') + n.desc, 18);
     linha('n:' + n.id, n.sala, n.desc);
   }
   pintar();
@@ -860,37 +872,53 @@ $('#vGraf').addEventListener('mousemove', e => {
 $('#vGraf').addEventListener('mouseleave', () => { dica.hidden = true; });
 
 /* ---------- detalhes do ponto ---------- */
-function selecionar(id, focar) {
-  sel = id; desenhar();
-  if (id.startsWith('h:') || id.startsWith('o:')) {
-    const o = id.startsWith('o:') && hist().find(h => h.ordem === id.slice(2));
-    const sala = o ? o.sala : id.slice(2), ords = o ? [o] : agrupar(visiveis().h)[sala] || [], p = salas()[sala];
+function cardSap(sala, h) {
+  const st = STATUS_SAP[h.status] || ['–', '#888'];
+  return '<div class="item"><b>' + esc(sala || 'Sem sala') + (h.equip ? ' · ' + esc(h.equip) : '') + '</b>' + esc(h.desc) +
+    '<small>Ordem ' + esc(h.ordem) + (h.nota ? ' · Nota ' + esc(h.nota) : '') + (h.tipo ? ' · ' + esc(h.tipo) : '') + '</small>' +
+    '<small>Início ' + dataBR(h.ini) + ' · Fim ' + dataBR(h.fim) + '</small>' +
+    '<small>Responsável: ' + esc(h.resp) + '</small>' +
+    '<small><span class="etq' + (st[0] === 'Amarelo' ? ' escura' : '') + '" style="background:' + st[1] + '">Semáforo SAP: ' + st[0] + '</span>' +
+    (sanadas.includes(h.ordem) ? ' <span class="etq" style="background:#2b8a3e">Sanado no mapa</span>' : '') + '</small></div>';
+}
+function cardNovo(n) {
+  const r = n.status === 'Resolvido', eid = esc(n.id);
+  return '<div class="item"><b>' + esc(n.sala) + ' · ' + esc(n.tipo) + '</b>' + esc(n.desc) +
+    '<small>Data ' + dataBR(n.data) + ' · Gravidade ' + esc(n.grav) + '</small>' +
+    (n.resp ? '<small>Responsável: ' + esc(n.resp) + '</small>' : '') +
+    (n.ordem ? '<small>Nota / Ordem: ' + esc(n.ordem) + '</small>' : '') +
+    '<small><span class="etq" style="background:' + (r ? '#2b8a3e' : '#c92a2a') + '">' + (r ? 'Sanado' : 'Aberto') + '</span></small>' +
+    (n.autor ? '<small>Sinalizado por ' + esc(n.autor) + '</small>' : '') +
+    '<div class="acoes">' + (podeEditar(n) ? '<button data-ed="' + eid + '">Editar</button><button data-mv="' + eid + '">Mover</button>' : '') +
+    (admin() ? '<button data-st="' + eid + '">' + (r ? 'Reabrir' : 'Marcar sanado') + '</button>' : '') +
+    (podeEditar(n) ? '<button data-rm="' + eid + '" class="perigo">Remover</button>' : '') + '</div></div>';
+}
+function ligarAcoesDet() {
+  const byId = id => novos.find(x => x.id === id);
+  det.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => { const n = byId(b.dataset.ed); if (n) abrirForm(n); });
+  det.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { const n = byId(b.dataset.mv); if (n) modoAdicionar(true, n); });
+  det.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { const n = byId(b.dataset.st); if (n) alternar(n); });
+  det.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { const n = byId(b.dataset.rm); if (n) excluir(n); });
+}
+function selecionar(id, focar, semRealce) {
+  sel = semRealce ? null : id; desenhar();
+  const S = salas();
+  if (id.startsWith('s:')) {
+    const sala = id.slice(2), v = visiveis(), p = S[sala];
     if (focar && p) centralizar(...p);
-    det.innerHTML = ords.map(h => {
-      const st = STATUS_SAP[h.status] || ['–', '#888'];
-      return '<div class="item"><b>' + esc(sala || 'Sem sala') + (h.equip ? ' · ' + esc(h.equip) : '') + '</b>' + esc(h.desc) +
-        '<small>Ordem ' + esc(h.ordem) + (h.nota ? ' · Nota ' + esc(h.nota) : '') + (h.tipo ? ' · ' + esc(h.tipo) : '') + '</small>' +
-        '<small>Início ' + dataBR(h.ini) + ' · Fim ' + dataBR(h.fim) + '</small>' +
-        '<small>Responsável: ' + esc(h.resp) + '</small>' +
-        '<small><span class="etq' + (st[0] === 'Amarelo' ? ' escura' : '') + '" style="background:' + st[1] + '">Semáforo SAP: ' + st[0] + '</span>' +
-        (sanadas.includes(h.ordem) ? ' <span class="etq" style="background:#2b8a3e">Sanado no mapa</span>' : '') + '</small></div>';
-    }).join('') || esc(VAZIO);
+    const ords = v.h.filter(h => h.sala === sala), pts = v.n.filter(n => n.sala === sala);
+    det.innerHTML = ords.map(h => cardSap(sala, h)).concat(pts.map(cardNovo)).join('') || esc(VAZIO);
+    ligarAcoesDet();
+  } else if (id.startsWith('h:') || id.startsWith('o:')) {
+    const o = id.startsWith('o:') && hist().find(h => h.ordem === id.slice(2));
+    const sala = o ? o.sala : id.slice(2), ords = o ? [o] : agrupar(visiveis().h)[sala] || [], p = S[sala];
+    if (focar && p) centralizar(...p);
+    det.innerHTML = ords.map(h => cardSap(sala, h)).join('') || esc(VAZIO);
   } else {
     const n = novos.find(n => 'n:' + n.id === id); if (!n) { det.textContent = VAZIO; return; }
-    if (focar) centralizar(n.x, n.y);
-    const r = n.status === 'Resolvido';
-    det.innerHTML = '<div class="item"><b>' + esc(n.sala) + ' · ' + esc(n.tipo) + '</b>' + esc(n.desc) +
-      '<small>Data ' + dataBR(n.data) + ' · Gravidade ' + esc(n.grav) + '</small>' +
-      (n.resp ? '<small>Responsável: ' + esc(n.resp) + '</small>' : '') +
-      (n.ordem ? '<small>Nota / Ordem: ' + esc(n.ordem) + '</small>' : '') +
-      '<small><span class="etq" style="background:' + (r ? '#2b8a3e' : '#c92a2a') + '">' + (r ? 'Sanado' : 'Aberto') + '</span></small>' +
-      (n.autor ? '<small>Sinalizado por ' + esc(n.autor) + '</small>' : '') +
-      '<div class="acoes">' + (podeEditar(n) ? '<button id="aEd">Editar</button><button id="aMv">Mover</button>' : '') +
-      (admin() ? '<button id="aSt">' + (r ? 'Reabrir' : 'Marcar sanado') + '</button>' : '') +
-      (podeEditar(n) ? '<button id="aRm" class="perigo">Remover</button>' : '') + '</div></div>';
-    const liga = (s, f) => { const b = $(s); if (b) b.onclick = f; };
-    liga('#aEd', () => abrirForm(n)); liga('#aMv', () => modoAdicionar(true, n));
-    liga('#aSt', () => alternar(n)); liga('#aRm', () => excluir(n));
+    if (focar) { const p = S[n.sala]; centralizar(p ? p[0] : n.x, p ? p[1] : n.y); }
+    det.innerHTML = cardNovo(n);
+    ligarAcoesDet();
   }
 }
 
@@ -937,10 +965,11 @@ frm.addEventListener('submit', () => {
   const f = Object.fromEntries(new FormData(frm));
   f.sala = f.sala.trim().toUpperCase(); f.desc = f.desc.trim();
   let n = editando;
+  const eraNovo = !n;
   if (!admin()) f.status = n ? n.status : 'Aberto';   // campo desabilitado não vem no FormData
   if (n) Object.assign(n, f);
   else { n = { id: novoId(), x: pos.x, y: pos.y, autor: sessao.u, ...f }; novos.push(n); }
-  salvar(); selecionar('n:' + n.id);
+  salvar(); selecionar('n:' + n.id, false, eraNovo);
 });
 
 /* ---------- importar planilha SAP (.xlsx lido no próprio navegador) ---------- */
