@@ -21,6 +21,9 @@
   .marca { display:flex; align-items:center; gap:.625rem; }
   .marca svg { width:2.25rem; height:2.25rem; flex:none; }
   .marca h1 { font-size:1rem; font-weight:600; margin:0; white-space:nowrap; }
+  .marca .voltar { display:inline-flex; align-items:center; gap:.35rem; padding:.32rem .65rem; border-radius:999px; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.35); color:#fff; text-decoration:none; font-size:.8125rem; font-weight:600; white-space:nowrap; transition:background .15s,border-color .15s; }
+  .marca .voltar:hover { background:rgba(255,255,255,.26); border-color:rgba(255,255,255,.6); }
+  .marca .voltar svg { width:1rem; height:1rem; flex:none; }
   .abas { display:flex; align-self:stretch; }
   .abas button { background:none; border:0; border-radius:0; color:rgba(255,255,255,.8); padding:0 1rem; font-weight:600; border-bottom:3px solid transparent; border-top:3px solid transparent; }
   .abas button:hover { background:rgba(255,255,255,.1); color:#fff; }
@@ -170,6 +173,8 @@
   dialog menu { display:flex; justify-content:flex-end; gap:.5rem; padding:0; margin:1rem 0 0; }
   dialog .info { margin-top:.75rem; padding:.5rem .625rem; background:var(--realce); border-radius:.375rem; font-size:.8125rem; display:flex; gap:.5rem; align-items:center; justify-content:space-between; }
   dialog pre { white-space:pre-wrap; font:inherit; margin:.25rem 0 0; color:var(--suave); }
+  dialog .desc-info { display:block; margin-top:.2rem; font-weight:400; font-size:.75rem; color:var(--suave); }
+  dialog .desc-info.falta { color:var(--sap); font-weight:600; }
 
   /* ---------- login ---------- */
   body.fora > :not(#login), body:not(.fora) > #login { display:none !important; }
@@ -199,7 +204,7 @@
     :root, :root[data-tema=escuro] { --fundo:#fff; --cartao:#fff; --texto:#111; --suave:#444; --borda:#ccc; --realce:#eee; --serie:#0057B7; --topo:#0057B7; }
     * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
     #formas { filter:none !important; }
-    .topo-dir, .abas, .barra, .zoom, #aviso, .acoes, #menu, #dica, #login { display:none !important; }
+    .topo-dir, .abas, .barra, .zoom, #aviso, .acoes, #menu, #dica, #login, .marca .voltar { display:none !important; }
     main { grid-template-columns:1fr !important; padding:.5rem 0; }
     #lista { max-height:none; overflow:visible; }
     .cartao { break-inside:avoid; }
@@ -224,6 +229,7 @@
 </section>
 <header>
   <div class="marca">
+    <a class="voltar" href="https://manutsrc2.github.io/manutencao-src2/" title="Voltar ao Portal da Manutenção"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>Voltar</a>
     <svg viewBox="135 135 297 297" role="img" aria-label="ZF"><path fill="#fff" d="M425.2 283.5C425.2 205.2 361.7 141.8 283.5 141.8 205.2 141.8 141.8 205.3 141.8 283.5 141.8 361.8 205.3 425.2 283.5 425.2 361.7 425.2 425.2 361.7 425.2 283.5M171.3 221.8 240.3 221.8 183.4 362.5 384.1 362.5C360.7 392.3 324.3 411.4 283.4 411.4 212.7 411.4 155.4 354.1 155.4 283.4 155.5 261.1 161.2 240.1 171.3 221.8M365.5 283 365.5 265.7 330.8 265.7 330.8 221.9 395.5 221.9C405.6 240.2 411.3 261.2 411.3 283.6 411.3 306 405.6 327 395.5 345.3L231.7 345.3 288.5 204.6 182.8 204.6C206.2 174.8 242.6 155.7 283.5 155.7 324.3 155.7 360.7 174.8 384.2 204.6L292.7 204.6 292.7 332.6 330.9 332.6 330.9 283 365.5 283Z"/></svg>
     <h1>Mapa de Vazamentos · SRC2</h1>
   </div>
@@ -303,7 +309,7 @@
       <label>Sala / célula<input name="sala" list="salas" required maxlength="12"></label>
       <label>Data<input name="data" type="date" required></label>
     </div>
-    <label>Descrição<textarea name="desc" rows="3" required maxlength="300" placeholder="Ex.: vazamento de óleo na unidade hidráulica"></textarea></label>
+    <label>Descrição<textarea name="desc" rows="3" required minlength="10" maxlength="300" placeholder="Ex.: vazamento de óleo hidráulico na mangueira do cilindro"></textarea><small id="descInfo" class="desc-info"></small></label>
     <div class="linha2">
       <label>Tipo<select name="tipo"><option>Óleo hidráulico</option><option>Óleo lubrificante</option><option>Fluido refrigerante</option><option>Ar comprimido</option><option>Água</option><option>Outro</option></select></label>
       <label>Gravidade<select name="grav"><option>Baixa</option><option selected>Média</option><option>Alta</option></select></label>
@@ -949,6 +955,17 @@ mapa.addEventListener('click', e => {
   else abrirForm(null);
 });
 
+const MIN_DESC = 10;
+function atualizaDesc() {
+  const ta = frm.elements.desc, n = ta.value.trim().length, info = $('#descInfo');
+  ta.setCustomValidity(n < MIN_DESC ? 'Descreva o vazamento com pelo menos ' + MIN_DESC + ' caracteres (ex.: vazamento de óleo hidráulico).' : '');
+  if (!info) return;
+  info.className = 'desc-info' + (n > 0 && n < MIN_DESC ? ' falta' : '');
+  info.textContent = n === 0 ? 'Mínimo de ' + MIN_DESC + ' caracteres (ex.: vazamento de óleo hidráulico).'
+    : n < MIN_DESC ? 'Faltam ' + (MIN_DESC - n) + ' caractere(s) para o mínimo de ' + MIN_DESC + '.'
+    : n + ' / 300 caracteres';
+}
+frm.elements.desc.addEventListener('input', atualizaDesc);
 function abrirForm(n) {
   if (n && !podeEditar(n)) return;
   editando = n;
@@ -958,10 +975,18 @@ function abrirForm(n) {
   const hoje = new Date(); hoje.setMinutes(hoje.getMinutes() - hoje.getTimezoneOffset());
   const v = n || { sala: salaMaisProxima(pos.x, pos.y), data: hoje.toISOString().slice(0, 10), tipo: 'Óleo hidráulico', grav: 'Média', status: 'Aberto' };
   for (const k of ['sala', 'data', 'desc', 'tipo', 'grav', 'resp', 'ordem', 'status']) frm.elements[k].value = v[k] ?? '';
+  atualizaDesc();
   dlg.showModal();
 }
 for (const b of document.querySelectorAll('dialog .fecha')) b.onclick = () => b.closest('dialog').close();
-frm.addEventListener('submit', () => {
+frm.addEventListener('submit', e => {
+  atualizaDesc();
+  if (frm.elements.desc.value.trim().length < MIN_DESC) {
+    e.preventDefault();
+    frm.elements.desc.reportValidity();
+    frm.elements.desc.focus();
+    return;
+  }
   const f = Object.fromEntries(new FormData(frm));
   f.sala = f.sala.trim().toUpperCase(); f.desc = f.desc.trim();
   let n = editando;
