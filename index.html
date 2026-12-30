@@ -125,12 +125,16 @@
   .acoes { margin-top:.5rem; display:flex; gap:.375rem; flex-wrap:wrap; }
   .etq { display:inline-block; padding:.05rem .5rem; border-radius:1rem; font-size:.6875rem; font-weight:700; color:#fff; margin-top:.25rem; }
   .etq.escura { color:#231400; }
+  .relogio-box { display:inline-flex; align-items:center; gap:.35rem; margin-top:.35rem; padding:.2rem .55rem; border-radius:.375rem; background:rgba(201,42,42,.1); border:1px solid rgba(201,42,42,.28); color:var(--sap); font-size:.8125rem; font-weight:700; font-variant-numeric:tabular-nums; }
+  .relogio-box.ok { background:rgba(43,138,62,.12); border-color:rgba(43,138,62,.3); color:var(--ok); }
+  .relogio-box svg { width:.95rem; height:.95rem; flex:none; }
   #lista { max-height:22rem; overflow:auto; }
   .linha { display:flex; gap:.5rem; align-items:center; width:100%; text-align:left; border:0; border-top:1px solid var(--borda); border-radius:0; padding:.4rem .25rem; background:none; }
   .linha:first-child { border-top:0; }
   .linha:hover { background:var(--realce); }
   .linha strong { flex:0 0 2.9rem; }
   .linha span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .linha .relogio.curto { flex:none; font-size:.72rem; font-weight:700; font-variant-numeric:tabular-nums; color:var(--sap); background:rgba(201,42,42,.1); padding:.1rem .38rem; border-radius:.3rem; white-space:nowrap; }
   .vazio { color:var(--suave); padding:.25rem 0; }
 
   /* ---------- gráficos ---------- */
@@ -421,6 +425,41 @@ function salvarLayout() { cacheSalas = null; gravar('.layout', formas); }
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dataBR = iso => iso ? iso.split('-').reverse().join('/') : '';
 const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function inicioDe(n) {
+  if (Number.isFinite(n?.criado) && n.criado > 0) return n.criado;
+  if (typeof n?.id === 'string' && /^[0-9a-z]{9,14}$/.test(n.id)) {
+    const t = parseInt(n.id.slice(0, 8), 36);
+    if (t > 1577836800000 && t <= Date.now() + 86400000) return t;
+  }
+  if (n?.data && /^\d{4}-\d{2}-\d{2}$/.test(n.data)) {
+    const t = new Date(n.data + 'T00:00:00').getTime();
+    if (Number.isFinite(t)) return t;
+  }
+  return null;
+}
+function fmtDuracao(ms, curto) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), seg = s % 60;
+  const p2 = v => String(v).padStart(2, '0');
+  if (curto) return d > 0 ? d + 'd ' + p2(h) + 'h' : h > 0 ? h + 'h ' + p2(m) + 'm' : p2(m) + 'm ' + p2(seg) + 's';
+  return (d > 0 ? d + (d === 1 ? ' dia, ' : ' dias, ') : '') + p2(h) + ':' + p2(m) + ':' + p2(seg);
+}
+function fmtDataHora(ms) {
+  const d = new Date(ms);
+  return d.toLocaleDateString('pt-BR') + ' às ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+}
+function atualizarRelogios() {
+  if (document.hidden) return;
+  const agora = Date.now();
+  for (const el of document.querySelectorAll('time.relogio[data-ini]')) {
+    const ini = +el.dataset.ini;
+    if (!ini) continue;
+    const curto = el.classList.contains('curto');
+    el.textContent = curto ? '⏱ ' + fmtDuracao(agora - ini, true) : 'Sinalizado há ' + fmtDuracao(agora - ini, false);
+  }
+}
+setInterval(atualizarRelogios, 1000);
+document.addEventListener('visibilitychange', atualizarRelogios);
 const STATUS_SAP = { '@08@':['Verde','#2b8a3e'], '@09@':['Amarelo','#e0a800'], '@0A@':['Vermelho','#c92a2a'] };
 const hist = () => [...HIST, ...sapExtra].filter(h => !ocultos.includes(h.sala));
 let sessao = null;   // { u: 'Z0000000', papel: 'pcm' | 'pro' }
@@ -651,7 +690,12 @@ mapa.addEventListener('contextmenu', e => {
   abrirMenu(e.clientX, e.clientY, itens);
 });
 function restaurar() { ocultos = []; salvar(); if (!sel) det.textContent = VAZIO; desenhar(); }
-function alternar(n) { if (!admin()) return; n.status = n.status === 'Resolvido' ? 'Aberto' : 'Resolvido'; salvar(); selecionar('n:' + n.id); }
+function alternar(n) {
+  if (!admin()) return;
+  n.status = n.status === 'Resolvido' ? 'Aberto' : 'Resolvido';
+  if (n.status === 'Resolvido') n.sanadoEm = Date.now(); else delete n.sanadoEm;
+  salvar(); selecionar('n:' + n.id);
+}
 function excluir(n) {
   if (!podeEditar(n)) return;
   if (!confirm('Remover este ponto? Não pode ser desfeito.')) return;
@@ -773,10 +817,11 @@ function desenhar() {
   palco.querySelectorAll('.pino').forEach(p => p.remove());
   const lista = $('#lista'); lista.textContent = '';
   vazando = new Set();
-  const linha = (id, sala, resumo) => {
+  const linha = (id, sala, resumo, ini) => {
     const l = document.createElement('button');
     l.className = 'linha';
-    l.innerHTML = '<strong>' + esc(sala || '—') + '</strong><span>' + esc(resumo) + '</span>';
+    const rel = ini ? '<time class="relogio curto" data-ini="' + ini + '" title="Sinalizado em ' + esc(fmtDataHora(ini)) + '">⏱ ' + fmtDuracao(Date.now() - ini, true) + '</time>' : '';
+    l.innerHTML = '<strong>' + esc(sala || '—') + '</strong><span>' + esc(resumo) + '</span>' + rel;
     l.onclick = () => selecionar(id, true);
     lista.appendChild(l);
   };
@@ -804,7 +849,8 @@ function desenhar() {
     } else if (p) {
       const idAb = !abSap.length && abPts.length === 1 ? 'n:' + abPts[0].id : !abPts.length ? 'h:' + sala : 's:' + sala;
       const idOk = !okSap.length && okPts.length === 1 ? 'n:' + okPts[0].id : !okPts.length ? 'h:' + sala : 's:' + sala;
-      if (aberta) pino(p[0], p[2], 'selo alerta', '!', idAb, sala + ' – ' + (abSap.length + abPts.length) + ' vazamento(s) aberto(s)');
+      const iniAb = !abSap.length && abPts.length === 1 ? inicioDe(abPts[0]) : null;
+      if (aberta) pino(p[0], p[2], 'selo alerta', '!', idAb, sala + ' – ' + (abSap.length + abPts.length) + ' vazamento(s) aberto(s)' + (iniAb ? ' · sinalizado há ' + fmtDuracao(Date.now() - iniAb, true) : ''));
       if (totOk) pino(aberta ? p[3] : p[0], p[2], 'selo resolvido', totOk, idOk, sala + ' – ' + totOk + ' sanado(s)');
     }
     if (ords.length) linha('h:' + sala, sala, (ords.length > 1 ? ords.length + ' ordens · ' : '') + ords[0].desc + (p ? '' : ' (sem posição no mapa)'));
@@ -812,7 +858,7 @@ function desenhar() {
   for (const n of v.n) {
     // pontos em células conhecidas ficam ocultos sobre o nome da célula (mostram só a cor/selo no topo); fora do mapa mantêm o pino
     if (!S[n.sala]) pino(n.x, n.y, n.status === 'Resolvido' ? 'resolvido' : 'novo', '', 'n:' + n.id, (n.sala ? n.sala + ' – ' : '') + n.desc, 18);
-    linha('n:' + n.id, n.sala, n.desc);
+    linha('n:' + n.id, n.sala, n.desc, n.status !== 'Resolvido' ? inicioDe(n) : null);
   }
   pintar();
   const tot = hist().length + novos.length, vis = v.h.length + v.n.length;
@@ -889,7 +935,16 @@ function cardSap(sala, h) {
 }
 function cardNovo(n) {
   const r = n.status === 'Resolvido', eid = esc(n.id);
-  return '<div class="item"><b>' + esc(n.sala) + ' · ' + esc(n.tipo) + '</b>' + esc(n.desc) +
+  const ini = inicioDe(n), fim = r && Number.isFinite(n.sanadoEm) && n.sanadoEm >= ini ? n.sanadoEm : null;
+  const icRel = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+  const relHtml = !r && ini
+    ? '<div class="relogio-box" title="Sinalizado em ' + esc(fmtDataHora(ini)) + '">' + icRel + '<time class="relogio" data-ini="' + ini + '">Sinalizado há ' + fmtDuracao(Date.now() - ini, false) + '</time></div>'
+    : r && fim
+      ? '<div class="relogio-box ok" title="Sinalizado em ' + esc(fmtDataHora(ini)) + ' · Sanado em ' + esc(fmtDataHora(fim)) + '">' + icRel + '<time class="relogio">Sanado após ' + fmtDuracao(fim - ini, false) + '</time></div>'
+      : ini
+        ? '<small>Sinalizado em ' + esc(fmtDataHora(ini)) + '</small>'
+        : '';
+  return '<div class="item"><b>' + esc(n.sala) + ' · ' + esc(n.tipo) + '</b>' + esc(n.desc) + relHtml +
     '<small>Data ' + dataBR(n.data) + ' · Gravidade ' + esc(n.grav) + '</small>' +
     (n.resp ? '<small>Responsável: ' + esc(n.resp) + '</small>' : '') +
     (n.ordem ? '<small>Nota / Ordem: ' + esc(n.ordem) + '</small>' : '') +
@@ -992,8 +1047,15 @@ frm.addEventListener('submit', e => {
   let n = editando;
   const eraNovo = !n;
   if (!admin()) f.status = n ? n.status : 'Aberto';   // campo desabilitado não vem no FormData
-  if (n) Object.assign(n, f);
-  else { n = { id: novoId(), x: pos.x, y: pos.y, autor: sessao.u, ...f }; novos.push(n); }
+  if (n) {
+    if (f.status === 'Resolvido' && n.status !== 'Resolvido') n.sanadoEm = Date.now();
+    else if (f.status !== 'Resolvido') delete n.sanadoEm;
+    Object.assign(n, f);
+  } else {
+    const agora = Date.now();
+    n = { id: novoId(), criado: agora, ...(f.status === 'Resolvido' ? { sanadoEm: agora } : {}), x: pos.x, y: pos.y, autor: sessao.u, ...f };
+    novos.push(n);
+  }
   salvar(); selecionar('n:' + n.id, false, eraNovo);
 });
 
